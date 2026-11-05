@@ -1,0 +1,8 @@
+[
+  {"id": "NBI-WTR-KLM01", "asset_type": "Water Valve", "agency": "Nairobi City Water", "location_name": "Kilimani, Lenana Road Valve", "coordinates": {"latitude": -1.2918, "longitude": 36.8025}, "status": "Operational", "last_inspected": "2026-10-15"},
+  {"id": "NBI-PWR-KLM02", "asset_type": "Transformer", "agency": "Kenya Power", "location_name": "Kilimani, Dennis Pritt Transformer", "coordinates": {"latitude": -1.2885, "longitude": 36.7968}, "status": "Operational", "last_inspected": "2026-10-16"},
+  {"id": "NBI-WTR-WST01", "asset_type": "Pipeline", "agency": "Nairobi City Water", "location_name": "Westlands, Woodvale Grove Pipeline", "coordinates": {"latitude": -1.2612, "longitude": 36.8044}, "status": "Operational", "last_inspected": "2026-10-17"},
+  {"id": "NBI-PWR-WST02", "asset_type": "Substation", "agency": "Kenya Power", "location_name": "Westlands, Muthithi Road Substation", "coordinates": {"latitude": -1.2658, "longitude": 36.8071}, "status": "Operational", "last_inspected": "2026-10-20"},
+  {"id": "NBI-SAN-CBD01", "asset_type": "Public Skip", "agency": "Nairobi City County", "location_name": "CBD, Moi Avenue Public Skip", "coordinates": {"latitude": -1.2841, "longitude": 36.8252}, "status": "Operational", "last_inspected": "2026-10-22"},
+  {"id": "NBI-LGT-CBD02", "asset_type": "Streetlight", "agency": "Nairobi City County", "location_name": "CBD, Kenyatta Avenue Streetlight", "coordinates": {"latitude": -1.2864, "longitude": 36.8221}, "status": "Operational", "last_inspected": "2026-10-25"}
+]

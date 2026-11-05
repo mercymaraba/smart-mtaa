@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart-Mtaa Citizen Report</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 font-sans min-h-screen flex items-center justify-center p-4">
+
+  <div id="app-card" class="bg-white w-full max-w-md rounded-2xl shadow-lg p-6 space-y-5">
+
+    <div class="flex justify-between items-start">
+      <div>
+        <h1 class="text-xl font-bold text-gray-800">Smart-Mtaa</h1>
+        <p id="subtitle" class="text-xs text-gray-500"></p>
+      </div>
+      <button id="lang-btn" class="text-xs border border-gray-300 rounded-lg px-3 py-1 text-gray-700">English</button>
+    </div>
+
+    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+      <p id="tag-label" class="text-xs text-emerald-700 font-medium"></p>
+      <p id="asset-id" class="text-lg font-bold text-emerald-800"></p>
+    </div>
+
+    <div>
+      <p id="select-label" class="text-sm font-semibold text-gray-700 mb-2"></p>
+      <div class="space-y-2">
+        <button class="issue-btn w-full text-left border-2 border-gray-200 rounded-xl p-3" data-issue="Burst Pipe / Water Leak" data-key="burst">
+          <span class="block font-semibold text-gray-800" id="burst-title"></span>
+          <span class="block text-xs text-gray-500" id="burst-desc"></span>
+        </button>
+        <button class="issue-btn w-full text-left border-2 border-gray-200 rounded-xl p-3" data-issue="Dry Tap / Outage" data-key="dry">
+          <span class="block font-semibold text-gray-800" id="dry-title"></span>
+          <span class="block text-xs text-gray-500" id="dry-desc"></span>
+        </button>
+        <button class="issue-btn w-full text-left border-2 border-gray-200 rounded-xl p-3" data-issue="Transformer / Line Fault" data-key="power">
+          <span class="block font-semibold text-gray-800" id="power-title"></span>
+          <span class="block text-xs text-gray-500" id="power-desc"></span>
+        </button>
+      </div>
+    </div>
+
+    <button id="submit-btn" class="w-full bg-emerald-600 text-white font-semibold rounded-xl py-3"></button>
+    <p id="error-msg" class="text-sm text-red-600 text-center hidden"></p>
+  </div>
+
+  <script>
+    // Change this to your Render URL after deploying (keep /api/reports at the end)
+    const ENDPOINT = 'http://127.0.0.1:8000/api/reports';
+
+    // Asset ID comes from the QR link, e.g. report.html?asset=NBI-WTR-KLM01
+    const params = new URLSearchParams(window.location.search);
+    const assetId = params.get('asset') || 'NBI-WTR-KLM01';
+
+    const text = {
+      sw: {
+        subtitle: 'Tovuti ya Kuripoti Miundombinu ya Umma',
+        tag: 'Lebo Imethibitishwa',
+        select: 'Chagua tatizo lililopo',
+        burstTitle: 'Bomba Limepasuka / Maji Yanavuja',
+        burstDesc: 'Mafuriko au maji yanavuja kila mara',
+        dryTitle: 'Maji Hakuna',
+        dryDesc: 'Maji hayatoki kabisa au shinikizo ni sifuri',
+        powerTitle: 'Hitilafu ya Transfoma / Umeme',
+        powerDesc: 'Giza totoro au waya hatari',
+        submit: 'Tuma Ripoti',
+        sending: 'Inatuma...',
+        pick: 'Tafadhali chagua tatizo kwanza.',
+        fail: 'Imeshindwa kutuma. Jaribu tena.',
+        doneTitle: 'Ripoti Imepokelewa!',
+        doneMsg: 'Timu ya matengenezo imetumwa kwa lebo ',
+        thanks: 'Asante kwa kuripoti.',
+        switchTo: 'English'
+      },
+      en: {
+        subtitle: 'Public Infrastructure Reporting Portal',
+        tag: 'Verified System Tag Found',
+        select: 'Select the Active Problem',
+        burstTitle: 'Burst Pipe / Water Leak',
+        burstDesc: 'Flooding or persistent surface leaking',
+        dryTitle: 'Dry Tap / Outage',
+        dryDesc: 'Total loss of water pressure or supply',
+        powerTitle: 'Transformer / Line Fault',
+        powerDesc: 'Power blackout or explosive wiring issue',
+        submit: 'Submit Incident Dispatch',
+        sending: 'Transmitting to County Servers...',
+        pick: 'Please select a problem first.',
+        fail: 'Could not send. Please try again.',
+        doneTitle: 'Dispatch Received!',
+        doneMsg: 'The maintenance crew has been routed to asset tag ',
+        thanks: 'Thank you for reporting.',
+        switchTo: 'Kiswahili'
+      }
+    };
+
+    let lang = 'sw';
+    try { lang = localStorage.getItem('lang') || 'sw'; } catch (e) {}
+    let selectedIssue = null;
+
+    function render() {
+      const t = text[lang];
+      document.documentElement.lang = lang;
+      document.getElementById('subtitle').textContent = t.subtitle;
+      document.getElementById('tag-label').textContent = t.tag;
+      document.getElementById('asset-id').textContent = assetId;
+      document.getElementById('select-label').textContent = t.select;
+      document.getElementById('burst-title').textContent = t.burstTitle;
+      document.getElementById('burst-desc').textContent = t.burstDesc;
+      document.getElementById('dry-title').textContent = t.dryTitle;
+      document.getElementById('dry-desc').textContent = t.dryDesc;
+      document.getElementById('power-title').textContent = t.powerTitle;
+      document.getElementById('power-desc').textContent = t.powerDesc;
+      document.getElementById('submit-btn').textContent = t.submit;
+      document.getElementById('lang-btn').textContent = t.switchTo;
+    }
+
+    document.getElementById('lang-btn').addEventListener('click', () => {
+      lang = lang === 'sw' ? 'en' : 'sw';
+      try { localStorage.setItem('lang', lang); } catch (e) {}
+      render();
+    });
+
+    document.querySelectorAll('.issue-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedIssue = btn.dataset.issue;
+        document.querySelectorAll('.issue-btn').forEach(b => {
+          b.classList.remove('border-emerald-500', 'bg-emerald-50');
+          b.classList.add('border-gray-200');
+        });
+        btn.classList.remove('border-gray-200');
+        btn.classList.add('border-emerald-500', 'bg-emerald-50');
+      });
+    });
+
+    document.getElementById('submit-btn').addEventListener('click', async () => {
+      const t = text[lang];
+      const err = document.getElementById('error-msg');
+      const btn = document.getElementById('submit-btn');
+      err.classList.add('hidden');
+
+      if (!selectedIssue) {
+        err.textContent = t.pick;
+        err.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = t.sending;
+
+      try {
+        // The issue is always sent in English so the dashboard stays consistent
+        const response = await fetch(ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset_id: assetId, issue: selectedIssue })
+        });
+
+        if (response.ok) {
+          document.getElementById('app-card').innerHTML =
+            '<div class="text-center py-10 space-y-3">' +
+            '<div class="text-5xl">✅</div>' +
+            '<h2 class="text-xl font-bold text-gray-800">' + t.doneTitle + '</h2>' +
+            '<p class="text-gray-600">' + t.doneMsg + '<b>' + assetId + '</b>. ' + t.thanks + '</p>' +
+            '</div>';
+        } else {
+          throw new Error('Bad response');
+        }
+      } catch (e) {
+        err.textContent = t.fail;
+        err.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = t.submit;
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
