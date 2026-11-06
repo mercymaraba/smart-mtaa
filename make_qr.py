@@ -6,6 +6,9 @@ from PIL import Image, ImageDraw, ImageFont
 # Your public Vercel address (no slash at the end)
 BASE_URL = "https://smart-mtaa-git-main-mercy-maraba.vercel.app"
 
+# USSD code for feature phones (Africa's Talking sandbox code for now)
+USSD_CODE = "*384*5742#"
+
 OUTPUT_DIR = "qr_codes"
 
 ASSETS = [
@@ -18,6 +21,7 @@ ASSETS = [
 ]
 
 GREEN = (5, 150, 105)
+LIGHT_GREEN = (167, 243, 208)
 DARK = (31, 41, 55)
 GREY = (107, 114, 128)
 
@@ -27,7 +31,7 @@ FONT_PATHS = [
     "/Library/Fonts/Arial.ttf",
 ]
 
-W, H = 900, 1250
+W, H = 900, 1450
 QR_SIZE = 640
 
 
@@ -60,6 +64,7 @@ def centered(draw, text, y, font, fill):
 
 def make_card(asset_id, name):
     url = BASE_URL + "/report.html?asset=" + asset_id
+    short_code = asset_id.split("-")[2]
 
     qr = qrcode.QRCode(
         error_correction=qrcode.constants.ERROR_CORRECT_H,
@@ -88,8 +93,15 @@ def make_card(asset_id, name):
     # Asset details
     name_font = fit_font(draw, name, W - 100, 42, bold=True)
     centered(draw, name, 1070, name_font, DARK)
-    centered(draw, asset_id, 1135, load_font(40), GREY)
-    centered(draw, "Water and power faults in Nairobi", 1185, load_font(30), GREY)
+    centered(draw, asset_id, 1130, load_font(40), GREY)
+
+    # USSD band for feature phones
+    draw.rectangle([40, 1200, W - 40, 1405], fill=DARK)
+    centered(draw, "No smartphone?  Huna simu janja?", 1218, load_font(36, bold=True), "white")
+    centered(draw, "Dial / Piga " + USSD_CODE, 1272, load_font(56, bold=True), LIGHT_GREEN)
+    code_line = "Code / Nambari: " + short_code
+    code_font = fit_font(draw, code_line, W - 140, 40, bold=True)
+    centered(draw, code_line, 1348, code_font, "white")
 
     # Thin border
     draw.rectangle([8, 8, W - 8, H - 8], outline=(209, 213, 219), width=4)
