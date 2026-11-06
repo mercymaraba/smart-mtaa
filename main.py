@@ -1,5 +1,6 @@
 import datetime
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Form
+from fastapi.responses import PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import firebase_admin
@@ -91,6 +92,101 @@ async def resolve_report(report_id: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+# ---------- USSD channel (feature phones) ----------
+
+ISSUE_MENUS = {
+    "WTR": [
+        ("Burst Pipe / Water Leak", "Bomba Limepasuka"),
+        ("Dry Tap / Outage", "Hakuna Maji"),
+    ],
+    "PWR": [
+        ("Transformer / Line Fault", "Hitilafu ya Transfoma"),
+        ("Power Outage", "Hakuna Umeme"),
+    ],
+    "SAN": [
+        ("Overflowing Skip", "Taka Zimefurika"),
+        ("Illegal Dumping", "Utupaji Taka Haramu"),
+    ],
+    "LGT": [
+        ("Streetlight Out", "Taa Haziwaki"),
+        ("Damaged Pole", "Nguzo Imeharibika"),
+    ],
+}
+
+
+def find_asset_id(code: str):
+    """Accept a full ID (NBI-WTR-KLM01) or a short code (KLM01)."""
+    code = code.strip().upper()
+    for doc in db.collection("assets").stream():
+        if doc.id == code or doc.id.endswith("-" + code):
+            return doc.id
+    return None
+
+
+@app.post("/ussd", response_class=PlainTextResponse)
+async def ussd_callback(
+    sessionId: str = Form(default=""),
+    serviceCode: str = Form(default=""),
+    phoneNumber: str = Form(default=""),
+    text: str = Form(default=""),
+):
+    parts = text.split("*") if text else []
+    sw = len(parts) > 0 and parts[0] == "2"
+
+    # Step 0: language menu
+    if len(parts) == 0:
+        return "CON Smart-Mtaa\n1. English\n2. Kiswahili"
+
+    if parts[0] not in ("1", "2"):
+        return "END Invalid choice. Please dial again."
+
+    # Step 1: ask for the code printed on the tag
+    if len(parts) == 1:
+        if sw:
+            return "CON Weka nambari iliyo kwenye kibao (mfano KLM01)"
+        return "CON Enter the code on the tag (e.g. KLM01)"
+
+    # Step 2: look up the asset and show the problem menu
+    asset_id = find_asset_id(parts[1])
+    if asset_id is None:
+        if sw:
+            return "END Nambari haijapatikana. Jaribu tena."
+        return "END Code not found. Please try again."
+
+    asset_type = asset_id.split("-")[1]
+    issues = ISSUE_MENUS.get(asset_type, ISSUE_MENUS["WTR"])
+
+    if len(parts) == 2:
+        header = "Chagua tatizo:" if sw else "Choose the problem:"
+        lines = [
+            f"{i + 1}. {names[1] if sw else names[0]}"
+            for i, names in enumerate(issues)
+        ]
+        return "CON " + header + "\n" + "\n".join(lines)
+
+    # Step 3: save the report
+    choice = parts[2]
+    if not choice.isdigit() or not (1 <= int(choice) <= len(issues)):
+        return "END Invalid choice." if not sw else "END Chaguo si sahihi."
+
+    issue_text = issues[int(choice) - 1][0]  # always stored in English
+
+    try:
+        db.collection("reports").add({
+            "asset_id": asset_id,
+            "issue": issue_text,
+            "timestamp": firestore.SERVER_TIMESTAMP,
+            "status": "Pending",
+            "channel": "USSD",
+            "phone": phoneNumber,
+        })
+        db.collection("assets").document(asset_id).update({"status": "Issue Reported"})
+    except Exception:
+        return "END Error. Please try again." if not sw else "END Hitilafu. Jaribu tena."
+
+    if sw:
+        return "END Asante. Ripoti yako imetumwa kwa kaunti."
+    return "END Thank you. Your report has been sent to the county."
 
 if __name__ == "__main__":
     import uvicorn
