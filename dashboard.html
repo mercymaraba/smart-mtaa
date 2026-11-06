@@ -117,44 +117,80 @@ import { getFirestore, collection, query, orderBy, onSnapshot } from "https://ww
             markerStorage[id] = marker; 
         });
 
-        // 5. LIVE FIREBASE STREAM LISTENER ENGINE
+        // 5.// 5. LIVE FIREBASE STREAM LISTENER ENGINE
+        const API_BASE = "https://smart-mtaa.onrender.com";
         const reportsQuery = query(collection(db, "reports"), orderBy("timestamp", "desc"));
 
         onSnapshot(reportsQuery, (snapshot) => {
             const alertFeed = document.getElementById("alert-feed");
-            alertFeed.innerHTML = ""; // Refresh/flush the current container list visually
+            alertFeed.innerHTML = "";
+
+            // Reset every map marker to green before applying the latest alerts
+            Object.keys(markerStorage).forEach((id) => {
+                markerStorage[id].setIcon(createCustomMarker('#10B981'));
+                markerStorage[id].bindPopup(`<b>${id}</b><br>${staticAssets[id].name}<br><span style="color:#10B981">Status: Operational</span>`);
+            });
 
             if (snapshot.empty) {
-                alertFeed.innerHTML = '<div class="text-center text-gray-500 py-8 text-sm">No critical incidents registered. System clear.</div>';
+                alertFeed.innerHTML = '<div class="text-center text-gray-500 py-8 text-sm">No critical incidents registered. System nominal.</div>';
                 return;
             }
 
             snapshot.forEach((doc) => {
                 const data = doc.data();
                 const assetId = data.asset_id;
+                const isResolved = data.status === "Resolved";
+                const assetMeta = staticAssets[assetId] ? staticAssets[assetId].name : "Unknown Facility Anchor";
 
-                // Dynamically compile UI card list details inside left layout frame
                 const alertCard = document.createElement("div");
-                alertCard.className = "p-4 rounded-lg bg-gray-900 border border-red-500/30 critical-blink shadow transition duration-300";
-                alertCard.innerHTML = `
-                    <div class="flex justify-between items-start mb-2">
-                        <span class="text-xs font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">⚠️ CRITICAL</span>
-                        <span class="text-xs text-gray-500">Live Alert</span>
-                    </div>
-                    <h3 class="text-sm font-semibold text-gray-200">Incident Type: ${data.issue}</h3>
-                    <p class="text-xs text-gray-400 mt-1">Asset Registry Tag: <span class="text-emerald-400 font-mono">${assetId}</span></p>
-                `;
+
+                if (isResolved) {
+                    alertCard.className = "p-4 rounded-lg bg-gray-900 border border-emerald-500/30 shadow opacity-70";
+                    alertCard.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">RESOLVED</span>
+                            <span class="text-xs text-gray-500">Closed</span>
+                        </div>
+                        <h3 class="text-sm font-semibold text-gray-200">Incident Type: ${data.issue}</h3>
+                        <p class="text-xs text-gray-400 mt-1">${assetMeta}</p>
+                        <p class="text-xs text-gray-400 mt-1">Asset Registry Tag: <span class="text-emerald-400 font-mono">${assetId}</span></p>
+                    `;
+                } else {
+                    alertCard.className = "p-4 rounded-lg bg-gray-900 border border-red-500/30 critical-blink shadow transition duration-300";
+                    alertCard.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">&#9888; CRITICAL</span>
+                            <span class="text-xs text-gray-500">Live Alert</span>
+                        </div>
+                        <h3 class="text-sm font-semibold text-gray-200">Incident Type: ${data.issue}</h3>
+                        <p class="text-xs text-gray-400 mt-1">${assetMeta}</p>
+                        <p class="text-xs text-gray-400 mt-1">Asset Registry Tag: <span class="text-emerald-400 font-mono">${assetId}</span></p>
+                        <button class="resolve-btn mt-3 w-full text-xs font-semibold py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white">Mark as Resolved</button>
+                    `;
+                }
+
+                // Wire up the Resolve button (open alerts only)
+                const resolveBtn = alertCard.querySelector(".resolve-btn");
+                if (resolveBtn) {
+                    resolveBtn.addEventListener("click", async () => {
+                        resolveBtn.disabled = true;
+                        resolveBtn.textContent = "Resolving...";
+                        try {
+                            const response = await fetch(`${API_BASE}/api/reports/${doc.id}/resolve`, { method: "POST" });
+                            if (!response.ok) { throw new Error("Request failed"); }
+                        } catch (error) {
+                            resolveBtn.disabled = false;
+                            resolveBtn.textContent = "Mark as Resolved";
+                            alert("Could not mark as resolved. Please try again in a moment.");
+                        }
+                    });
+                }
+
                 alertFeed.appendChild(alertCard);
 
-                // 6. MAP UPDATE TRIGGER MECHANICS
-                // If an open alert matches one of our nodes, switch its marker instantly to dangerous red
-                if (markerStorage[assetId]) {
+                // 6. MAP UPDATE: open alerts turn the marker red
+                if (!isResolved && markerStorage[assetId]) {
                     markerStorage[assetId].setIcon(createCustomMarker('#EF4444'));
-                    
-                    // Fetch static metadata descriptor context string smoothly
-                    const assetMeta = staticAssets[assetId] ? staticAssets[assetId].name : "Unknown Facility Anchor";
-                    
-                    // Update layout popup elements inside the map view dynamically
                     markerStorage[assetId].bindPopup(`
                         <b class="text-red-500">${assetId}</b><br>
                         ${assetMeta}<br>
