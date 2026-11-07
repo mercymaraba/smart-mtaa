@@ -224,13 +224,19 @@ async def ussd_callback(
     issue_text = issues[int(choice) - 1][0]  # always stored in English
 
     try:
-        db.collection("reports").add({
+        # The public report holds no personal data
+        _, report_ref = db.collection("reports").add({
             "asset_id": asset_id,
             "issue": issue_text,
             "timestamp": firestore.SERVER_TIMESTAMP,
             "status": "Pending",
             "channel": "USSD",
+        })
+        # The caller's phone number goes in a private collection (see the Firestore rules)
+        db.collection("contacts").document(report_ref.id).set({
             "phone": phoneNumber,
+            "asset_id": asset_id,
+            "created_at": firestore.SERVER_TIMESTAMP,
         })
         db.collection("assets").document(asset_id).update({"status": "Issue Reported"})
     except Exception:
