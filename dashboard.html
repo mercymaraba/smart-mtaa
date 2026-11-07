@@ -16,26 +16,86 @@
         }
         .critical-blink {
             animation: pulse-red 2s infinite;
-        }.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+        }
+        .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+
+        /* Tabs */
+        .tab-btn { font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 8px; color: #9ca3af; background: transparent; }
+        .tab-btn:hover { color: #f3f4f6; }
+        .tab-active { background: #374151; color: #34d399; }
+
+        /* Analytics chart tokens (dark surface) */
+        :root {
+            --v-surface: #1a1a19;
+            --v-ink: #f0efec;
+            --v-ink2: #c3c2b7;
+            --v-muted: #898781;
+            --v-grid: #2c2c2a;
+            --v-axis: #383835;
+            --v-series: #3987e5;
+            --v-border: rgba(255, 255, 255, 0.10);
+            --v-good: #0ca30c;
+            --v-warn: #fab219;
+            --v-crit: #d03b3b;
+        }
+        .viz-card { background: var(--v-surface); border: 1px solid var(--v-border); border-radius: 12px; padding: 16px; }
+        .viz-title { font-size: 14px; font-weight: 600; color: var(--v-ink); }
+        .viz-sub { font-size: 12px; color: var(--v-muted); margin-top: 2px; margin-bottom: 12px; }
+        .viz-empty { font-size: 12px; color: var(--v-muted); padding: 12px 0; }
+
+        .kpi { background: var(--v-surface); border: 1px solid var(--v-border); border-radius: 12px; padding: 14px 16px; }
+        .kpi-label { font-size: 12px; color: var(--v-ink2); display: flex; align-items: center; gap: 6px; }
+        .kpi-icon { font-size: 13px; font-weight: 700; }
+        .kpi-value { font-size: 28px; font-weight: 600; color: var(--v-ink); margin-top: 6px; }
+
+        .bar-row { display: flex; align-items: center; gap: 10px; padding: 3px 4px; border-radius: 6px; }
+        .bar-row:hover, .bar-row:focus-visible { background: rgba(255, 255, 255, 0.05); outline: none; }
+        .bar-label { width: 40%; max-width: 200px; font-size: 12px; line-height: 1.25; color: var(--v-ink2); }
+        .bar-track { flex: 1; display: flex; align-items: center; min-width: 0; }
+        .bar-fill { height: 14px; min-width: 2px; background: var(--v-series); border-radius: 0 4px 4px 0; }
+        .bar-value { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--v-ink); }
+
+        .plot { position: relative; height: 140px; margin-left: 32px; border-bottom: 1px solid var(--v-axis); }
+        .gridline { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--v-grid); }
+        .ytick { position: absolute; left: -32px; width: 26px; text-align: right; font-size: 11px; color: var(--v-muted); transform: translateY(50%); }
+        .cols { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; }
+        .col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 1px; }
+        .col:hover, .col:focus-visible { background: rgba(255, 255, 255, 0.05); outline: none; }
+        .col-bar { width: 100%; max-width: 24px; background: var(--v-series); border-radius: 4px 4px 0 0; }
+        .col:hover .col-bar, .col:focus-visible .col-bar { filter: brightness(1.2); }
+        .col-val { font-size: 11px; line-height: 14px; font-weight: 600; color: var(--v-ink); margin-bottom: 2px; }
+        .xlabels { display: flex; margin-left: 32px; margin-top: 4px; }
+        .xlabels span { flex: 1; text-align: center; font-size: 11px; color: var(--v-muted); white-space: nowrap; }
+
+        .data-table { width: 100%; font-size: 12px; color: var(--v-ink2); border-collapse: collapse; margin-top: 8px; }
+        .data-table th { text-align: left; color: var(--v-muted); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--v-axis); }
+        .data-table td { padding: 4px 8px; border-bottom: 1px solid var(--v-grid); }
+
+        #viz-tooltip { position: fixed; z-index: 9999; pointer-events: none; display: none; max-width: 240px; padding: 6px 10px; border-radius: 8px; background: #111110; border: 1px solid var(--v-border); font-size: 12px; color: var(--v-ink2); }
+        #viz-tooltip strong { display: block; font-size: 13px; color: var(--v-ink); }
     </style>
 </head>
 <body class="bg-gray-900 text-gray-100 font-sans h-screen flex flex-col">
 
     <!-- Top Navigation Header -->
-    <header class="bg-gray-800 border-b border-gray-700 px-6 py-4 flex justify-between items-center shadow-md">
+    <header class="bg-gray-800 border-b border-gray-700 px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-3 shadow-md">
         <div class="flex items-center space-x-3">
             <span class="text-2xl">🇰🇪</span>
             <h1 class="text-xl font-bold tracking-wide text-emerald-400">Smart-Mtaa</h1>
             <span class="text-xs uppercase tracking-widest bg-gray-700 text-gray-300 px-2 py-0.5 rounded">County Command Console</span>
         </div>
-        <div class="text-sm text-gray-400">
+        <nav class="flex items-center gap-1" aria-label="Views">
+            <button id="tab-live" type="button" class="tab-btn tab-active">Live map</button>
+            <button id="tab-analytics" type="button" class="tab-btn">Analytics</button>
+        </nav>
+        <div class="text-sm text-gray-400 hidden sm:block">
             Live Stream Network Status: <span class="text-emerald-400 font-semibold">● Connected</span>
         </div>
     </header>
 
-    <!-- Main Workspace Matrix -->
-    <main class="flex flex-1 overflow-hidden">
-        
+    <!-- VIEW 1: Live map and alert feed -->
+    <main id="view-live" class="flex flex-1 overflow-hidden">
+
         <!-- Left Side: Live Feed Stream -->
         <section class="w-1/3 bg-gray-800 border-r border-gray-700 flex flex-col hidden md:flex">
             <div class="p-4 border-b border-gray-700 bg-gray-850">
@@ -53,8 +113,75 @@
         <section class="flex-1 relative">
             <div id="map" class="w-full h-full z-10 bg-gray-850"></div>
         </section>
-        
+
     </main>
+
+    <!-- VIEW 2: Analytics -->
+    <section id="view-analytics" class="flex-1 overflow-y-auto p-4 md:p-6" style="display:none">
+        <div class="max-w-6xl mx-auto space-y-4">
+
+            <!-- One filter row above the charts -->
+            <div class="flex flex-wrap items-center gap-3">
+                <label for="range-select" class="text-xs text-gray-400">Date range</label>
+                <select id="range-select" class="bg-gray-800 border border-gray-700 text-sm text-gray-200 rounded-lg px-3 py-1.5">
+                    <option value="7">Last 7 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="0">All time</option>
+                </select>
+                <button id="csv-btn" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-200">Download CSV</button>
+                <span id="analytics-note" class="text-xs text-gray-500"></span>
+            </div>
+
+            <div id="kpis" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="viz-card">
+                    <div class="viz-title">Reports by area</div>
+                    <div class="viz-sub">Which neighbourhoods report the most faults</div>
+                    <div id="chart-area"></div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">Reports by asset type</div>
+                    <div class="viz-sub">Water, power, sanitation, lighting, sewer and roads</div>
+                    <div id="chart-type"></div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">Reports by responsible agency</div>
+                    <div class="viz-sub">Who each fault needs to be routed to</div>
+                    <div id="chart-agency"></div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">Most common problems</div>
+                    <div class="viz-sub">Top problems reported by citizens</div>
+                    <div id="chart-issue"></div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">Repeat offenders</div>
+                    <div class="viz-sub">Assets with the most reports, useful for maintenance planning</div>
+                    <div id="chart-asset"></div>
+                </div>
+                <div class="viz-card">
+                    <div class="viz-title">How reports arrive</div>
+                    <div class="viz-sub">Smartphone QR scans versus feature phone USSD</div>
+                    <div id="chart-channel"></div>
+                </div>
+            </div>
+
+            <div class="viz-card">
+                <div class="viz-title">Reports per day</div>
+                <div class="viz-sub" id="days-sub"></div>
+                <div id="chart-days"></div>
+                <details class="mt-3">
+                    <summary class="text-xs text-gray-400 cursor-pointer">View data as a table</summary>
+                    <div id="days-table" style="max-height: 220px; overflow-y: auto;"></div>
+                </details>
+            </div>
+
+            <p class="text-xs text-gray-500 pb-4">Analytics use totals only. Phone numbers from USSD reports are never shown here or included in the CSV download.</p>
+        </div>
+    </section>
+
+    <div id="viz-tooltip" role="tooltip"></div>
 
     <!-- Leaflet.js Mapping Engine Script -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -63,34 +190,34 @@
     <script type="module">
         // 1. IMPORT FIREBASE INTEGRATION ENGINE
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-        // TODO: Replace with your actual Firebase project configurations from console
         const firebaseConfig = {
-  apiKey: "AIzaSyAAq88xD2G9W3ZEhZgNhyH3moE2uBigDGE",
-  authDomain: "smart-mtaa.firebaseapp.com",
-  projectId: "smart-mtaa",
-  storageBucket: "smart-mtaa.firebasestorage.app",
-  messagingSenderId: "1004441384014",
-  appId: "1:1004441384014:web:1e4062a29f19ae5fd4bf1f",
-  measurementId: "G-NW93ZM6ND9"
-};
+            apiKey: "AIzaSyAAq88xD2G9W3ZEhZgNhyH3moE2uBigDGE",
+            authDomain: "smart-mtaa.firebaseapp.com",
+            projectId: "smart-mtaa",
+            storageBucket: "smart-mtaa.firebasestorage.app",
+            messagingSenderId: "1004441384014",
+            appId: "1:1004441384014:web:1e4062a29f19ae5fd4bf1f",
+            measurementId: "G-NW93ZM6ND9"
+        };
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
+        const API_BASE = "https://smart-mtaa.onrender.com";
+
         // 2. INITIALIZE GEOSPATIAL MAP ENGINE (Centered precisely over Nairobi Hubs)
         const map = L.map('map').setView([-1.275, 36.812], 13);
-        
-        // Load Dark Theme Map Layer to match dashboard aesthetics
+
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+            attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
 
         // Store active map markers in memory dictionary to dynamically modify color
         const markerStorage = {};
 
-        // 3. DEFINE DYNAMIC ASSET MARKER ICONS (Hackathon Color Code Schema)
+        // 3. DEFINE DYNAMIC ASSET MARKER ICONS (Green = fine, Red = waiting, Amber = forwarded)
         const createCustomMarker = (color) => L.divIcon({
             className: 'custom-div-icon',
             html: `<div style="background-color:${color}; width:14px; height:14px; border-radius:50%; border:2px solid #fff; box-shadow: 0 0 8px rgba(0,0,0,0.6);"></div>`,
@@ -98,107 +225,532 @@ import { getFirestore, collection, query, orderBy, onSnapshot } from "https://ww
             iconAnchor: [7, 7]
         });
 
-        // 4. PRE-LOAD/INITIALIZE FIXED INFRASTRUCTURE CLUSTERS ON MAP
-        // Coordinates map perfectly to the JSON asset list provided earlier
+        // 4. FIXED INFRASTRUCTURE ASSETS (must match assets.json)
         const staticAssets = {
             "NBI-WTR-KLM01": { coords: [-1.2918, 36.8025], name: "Kilimani, Lenana Road Valve" },
             "NBI-PWR-KLM02": { coords: [-1.2885, 36.7968], name: "Kilimani, Dennis Pritt Transformer" },
             "NBI-WTR-WST01": { coords: [-1.2612, 36.8044], name: "Westlands, Woodvale Grove Pipeline" },
             "NBI-PWR-WST02": { coords: [-1.2658, 36.8071], name: "Westlands, Muthithi Road Substation" },
             "NBI-SAN-CBD01": { coords: [-1.2841, 36.8252], name: "CBD, Moi Avenue Public Skip" },
-            "NBI-LGT-CBD02": { coords: [-1.2864, 36.8221], name: "CBD, Kenyatta Avenue Streetlight" }
+            "NBI-LGT-CBD02": { coords: [-1.2864, 36.8221], name: "CBD, Kenyatta Avenue Streetlight" },
+            "NBI-SWR-KLM03": { coords: [-1.2942, 36.7890], name: "Kilimani, Argwings Kodhek Road Manhole" },
+            "NBI-RD-WST03": { coords: [-1.2655, 36.8012], name: "Westlands, Waiyaki Way Road Point" }
         };
 
+        // Which agency fixes what (confirm these names with the real bodies before the demo)
+        const AGENCIES = {
+            water:      { name: "Nairobi City Water & Sewerage Co.", short: "Nairobi Water" },
+            power:      { name: "Kenya Power", short: "Kenya Power" },
+            sanitation: { name: "Nairobi City County, Environment & Sanitation", short: "County Sanitation" },
+            lighting:   { name: "Nairobi City County, Streetlights", short: "County Lighting" },
+            roads:      { name: "Nairobi City County Roads / KURA", short: "County Roads" },
+            fire:       { name: "Nairobi County Fire & Disaster Management", short: "Fire Services" }
+        };
+        const TYPES = {
+            WTR: { label: "Water", agency: "water" },
+            SWR: { label: "Sewer", agency: "water" },
+            PWR: { label: "Power", agency: "power" },
+            SAN: { label: "Sanitation", agency: "sanitation" },
+            LGT: { label: "Lighting", agency: "lighting" },
+            RD:  { label: "Roads", agency: "roads" }
+        };
+
+        // Small helpers
+        function el(tag, cls, text) {
+            const n = document.createElement(tag);
+            if (cls) { n.className = cls; }
+            if (text !== undefined && text !== null) { n.textContent = text; }
+            return n;
+        }
+        function esc(s) {
+            return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        }
+        function typeCode(assetId) { return String(assetId || "").split("-")[1] || ""; }
+        function areaOf(assetId) {
+            const a = staticAssets[assetId];
+            return a ? a.name.split(",")[0].trim() : "Unknown";
+        }
+        function typeLabel(assetId) { const t = TYPES[typeCode(assetId)]; return t ? t.label : "Other"; }
+        function isFire(issue) { return /^fire/i.test(String(issue || "")); }
+        function agencyFor(assetId, issue) {
+            if (isFire(issue)) { return AGENCIES.fire; }
+            const t = TYPES[typeCode(assetId)];
+            return t ? AGENCIES[t.agency] : { name: "Unassigned", short: "Agency" };
+        }
+        function statusOf(r) {
+            return r.status === "Resolved" ? "Resolved" : (r.status === "Forwarded" ? "Forwarded" : "Pending");
+        }
+        function tsToDate(t) { return t && typeof t.toDate === "function" ? t.toDate() : null; }
+        function fmtDateTime(d) {
+            try { return d.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }
+            catch (e) { return d.toISOString(); }
+        }
+
         // Render base operational status markers (Green) initially
-        Object.keys(staticAssets).forEach(id => {
+        Object.keys(staticAssets).forEach((id) => {
             const asset = staticAssets[id];
             const marker = L.marker(asset.coords, { icon: createCustomMarker('#10B981') }).addTo(map);
-            marker.bindPopup(`<b>${id}</b><br>${asset.name}<br><span style="color:#10B981">Status: Operational</span>`);
-            markerStorage[id] = marker; 
+            marker.bindPopup(`<b>${esc(id)}</b><br>${esc(asset.name)}<br><span style="color:#059669">Status: Operational</span>`);
+            markerStorage[id] = marker;
         });
 
-        // 5.// 5. LIVE FIREBASE STREAM LISTENER ENGINE
-        const API_BASE = "https://smart-mtaa.onrender.com";
-        const reportsQuery = query(collection(db, "reports"), orderBy("timestamp", "desc"));
+        // 5. LIVE DATA + VIEWS
+        let allReports = [];
+        let rangeDays = 30;
 
-        onSnapshot(reportsQuery, (snapshot) => {
-            const alertFeed = document.getElementById("alert-feed");
-            alertFeed.innerHTML = "";
+        async function postAction(btn, url, body, busyText, idleText, errorText) {
+            btn.disabled = true;
+            btn.textContent = busyText;
+            try {
+                const init = { method: "POST" };
+                if (body) {
+                    init.headers = { "Content-Type": "application/json" };
+                    init.body = JSON.stringify(body);
+                }
+                const response = await fetch(url, init);
+                if (!response.ok) { throw new Error("Request failed"); }
+            } catch (error) {
+                btn.disabled = false;
+                btn.textContent = idleText;
+                alert(errorText);
+            }
+        }
 
-            // Reset every map marker to green before applying the latest alerts
+        const CARD_CLASS = {
+            Pending: "p-4 rounded-lg bg-gray-900 border border-red-500/30 critical-blink shadow transition duration-300",
+            Forwarded: "p-4 rounded-lg bg-gray-900 border border-amber-500/40 shadow",
+            Resolved: "p-4 rounded-lg bg-gray-900 border border-emerald-500/30 shadow opacity-70"
+        };
+        const BADGE_CLASS = {
+            Pending: "text-xs font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30",
+            Forwarded: "text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30",
+            Resolved: "text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+        };
+        const BADGE_TEXT = { Pending: "⚠ CRITICAL", Forwarded: "➜ FORWARDED", Resolved: "✓ RESOLVED" };
+
+        function buildCard(r, st) {
+            const agency = agencyFor(r.asset_id, r.issue);
+            const known = staticAssets[r.asset_id];
+            const meta = known ? known.name : "Unknown Facility Anchor";
+            const when = tsToDate(r.timestamp);
+
+            const card = el("div", CARD_CLASS[st]);
+
+            const head = el("div", "flex justify-between items-start mb-2");
+            const left = el("div", "flex items-center gap-2");
+            left.appendChild(el("span", BADGE_CLASS[st], BADGE_TEXT[st]));
+            if (r.channel === "USSD") {
+                left.appendChild(el("span", "text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-700 text-gray-300", "USSD"));
+            }
+            head.appendChild(left);
+            head.appendChild(el("span", "text-xs text-gray-500", when ? fmtDateTime(when) : "Just now"));
+            card.appendChild(head);
+
+            card.appendChild(el("h3", "text-sm font-semibold text-gray-200", "Incident Type: " + (r.issue || "Unknown")));
+            card.appendChild(el("p", "text-xs text-gray-400 mt-1", meta));
+
+            const tag = el("p", "text-xs text-gray-400 mt-1", "Asset Registry Tag: ");
+            tag.appendChild(el("span", "text-emerald-400 font-mono", String(r.asset_id || "")));
+            card.appendChild(tag);
+
+            const route = el("p", "text-xs text-gray-400 mt-1", st === "Pending" ? "Route to: " : (st === "Forwarded" ? "Forwarded to: " : "Handled by: "));
+            const routeName = (st !== "Pending" && r.forwarded_to) ? r.forwarded_to : agency.name;
+            route.appendChild(el("span", "text-sky-300 font-medium", routeName));
+            card.appendChild(route);
+
+            if (st !== "Resolved") {
+                if (isFire(r.issue)) {
+                    card.appendChild(el("p", "text-xs text-red-300 mt-1", "Fire: confirm that 999 / 112 has been called."));
+                }
+
+                const actions = el("div", "mt-3 flex gap-2");
+
+                if (st === "Pending") {
+                    const fwdText = "Forward to " + agency.short;
+                    const fwd = el("button", "flex-1 text-xs font-semibold py-2 rounded bg-sky-600 hover:bg-sky-500 text-white", fwdText);
+                    fwd.type = "button";
+                    fwd.addEventListener("click", () => postAction(
+                        fwd,
+                        `${API_BASE}/api/reports/${encodeURIComponent(r.id)}/forward`,
+                        { agency: agency.name },
+                        "Forwarding...",
+                        fwdText,
+                        "Could not forward the report. Please try again in a moment."
+                    ));
+                    actions.appendChild(fwd);
+                }
+
+                const res = el("button", "flex-1 text-xs font-semibold py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white", "Mark as Resolved");
+                res.type = "button";
+                res.addEventListener("click", () => postAction(
+                    res,
+                    `${API_BASE}/api/reports/${encodeURIComponent(r.id)}/resolve`,
+                    null,
+                    "Resolving...",
+                    "Mark as Resolved",
+                    "Could not mark as resolved. Please try again in a moment."
+                ));
+                actions.appendChild(res);
+
+                card.appendChild(actions);
+            }
+            return card;
+        }
+
+        function popupHtml(id, state) {
+            const name = esc(staticAssets[id].name);
+            if (!state) {
+                return `<b>${esc(id)}</b><br>${name}<br><span style="color:#059669">Status: Operational</span>`;
+            }
+            const color = state.pending.length ? "#DC2626" : "#D97706";
+            const label = state.pending.length ? "Waiting for action" : "Forwarded to agency";
+            const issues = state.pending.concat(state.forwarded).map(esc).join("; ");
+            return `<b>${esc(id)}</b><br>${name}<br><span style="color:${color}; font-weight:bold;">${label}</span><br>${issues}`;
+        }
+
+        function updateMarkers(assetState) {
             Object.keys(markerStorage).forEach((id) => {
-                markerStorage[id].setIcon(createCustomMarker('#10B981'));
-                markerStorage[id].bindPopup(`<b>${id}</b><br>${staticAssets[id].name}<br><span style="color:#10B981">Status: Operational</span>`);
+                const marker = markerStorage[id];
+                const state = assetState[id];
+                let color = '#10B981';
+                if (state && state.pending.length) { color = '#EF4444'; }
+                else if (state && state.forwarded.length) { color = '#F59E0B'; }
+                marker.setIcon(createCustomMarker(color));
+                const html = popupHtml(id, state);
+                if (marker.getPopup()) { marker.setPopupContent(html); } else { marker.bindPopup(html); }
             });
+        }
 
-            if (snapshot.empty) {
-                alertFeed.innerHTML = '<div class="text-center text-gray-500 py-8 text-sm">No critical incidents registered. System nominal.</div>';
-                return;
+        function renderLive() {
+            const feed = document.getElementById("alert-feed");
+            feed.replaceChildren();
+            const assetState = {};
+
+            if (!allReports.length) {
+                feed.appendChild(el("div", "text-center text-gray-500 py-8 text-sm", "No critical incidents registered. System nominal."));
             }
 
-            snapshot.forEach((doc) => {
-                const data = doc.data();
-                const assetId = data.asset_id;
-                const isResolved = data.status === "Resolved";
-                const assetMeta = staticAssets[assetId] ? staticAssets[assetId].name : "Unknown Facility Anchor";
-
-                const alertCard = document.createElement("div");
-
-                if (isResolved) {
-                    alertCard.className = "p-4 rounded-lg bg-gray-900 border border-emerald-500/30 shadow opacity-70";
-                    alertCard.innerHTML = `
-                        <div class="flex justify-between items-start mb-2">
-                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">RESOLVED</span>
-                            <span class="text-xs text-gray-500">Closed</span>
-                        </div>
-                        <h3 class="text-sm font-semibold text-gray-200">Incident Type: ${data.issue}</h3>
-                        <p class="text-xs text-gray-400 mt-1">${assetMeta}</p>
-                        <p class="text-xs text-gray-400 mt-1">Asset Registry Tag: <span class="text-emerald-400 font-mono">${assetId}</span></p>
-                    `;
-                } else {
-                    alertCard.className = "p-4 rounded-lg bg-gray-900 border border-red-500/30 critical-blink shadow transition duration-300";
-                    alertCard.innerHTML = `
-                        <div class="flex justify-between items-start mb-2">
-                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">&#9888; CRITICAL</span>
-                            <span class="text-xs text-gray-500">Live Alert</span>
-                        </div>
-                        <h3 class="text-sm font-semibold text-gray-200">Incident Type: ${data.issue}</h3>
-                        <p class="text-xs text-gray-400 mt-1">${assetMeta}</p>
-                        <p class="text-xs text-gray-400 mt-1">Asset Registry Tag: <span class="text-emerald-400 font-mono">${assetId}</span></p>
-                        <button class="resolve-btn mt-3 w-full text-xs font-semibold py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white">Mark as Resolved</button>
-                    `;
+            allReports.forEach((r) => {
+                const st = statusOf(r);
+                if (st !== "Resolved") {
+                    if (!assetState[r.asset_id]) { assetState[r.asset_id] = { pending: [], forwarded: [] }; }
+                    assetState[r.asset_id][st === "Pending" ? "pending" : "forwarded"].push(r.issue || "Unknown");
                 }
-
-                // Wire up the Resolve button (open alerts only)
-                const resolveBtn = alertCard.querySelector(".resolve-btn");
-                if (resolveBtn) {
-                    resolveBtn.addEventListener("click", async () => {
-                        resolveBtn.disabled = true;
-                        resolveBtn.textContent = "Resolving...";
-                        try {
-                            const response = await fetch(`${API_BASE}/api/reports/${doc.id}/resolve`, { method: "POST" });
-                            if (!response.ok) { throw new Error("Request failed"); }
-                        } catch (error) {
-                            resolveBtn.disabled = false;
-                            resolveBtn.textContent = "Mark as Resolved";
-                            alert("Could not mark as resolved. Please try again in a moment.");
-                        }
-                    });
-                }
-
-                alertFeed.appendChild(alertCard);
-
-                // 6. MAP UPDATE: open alerts turn the marker red
-                if (!isResolved && markerStorage[assetId]) {
-                    markerStorage[assetId].setIcon(createCustomMarker('#EF4444'));
-                    markerStorage[assetId].bindPopup(`
-                        <b class="text-red-500">${assetId}</b><br>
-                        ${assetMeta}<br>
-                        <span style="color:#EF4444; font-weight:bold;">Alert: ${data.issue}</span>
-                    `);
-                }
+                feed.appendChild(buildCard(r, st));
             });
+
+            updateMarkers(assetState);
+        }
+
+        // ---------- Analytics ----------
+        const tooltip = document.getElementById("viz-tooltip");
+
+        function showTip(strongText, subText, x, y) {
+            tooltip.replaceChildren();
+            tooltip.appendChild(el("strong", null, strongText));
+            tooltip.appendChild(document.createTextNode(subText));
+            tooltip.style.display = "block";
+            const w = tooltip.offsetWidth;
+            const h = tooltip.offsetHeight;
+            let left = x + 12;
+            let top = y + 12;
+            if (left + w > window.innerWidth - 8) { left = window.innerWidth - w - 8; }
+            if (top + h > window.innerHeight - 8) { top = y - h - 12; }
+            tooltip.style.left = Math.max(8, left) + "px";
+            tooltip.style.top = Math.max(8, top) + "px";
+        }
+        function hideTip() { tooltip.style.display = "none"; }
+        function attachTip(node, strongText, subText) {
+            node.addEventListener("pointermove", (e) => showTip(strongText, subText, e.clientX, e.clientY));
+            node.addEventListener("pointerleave", hideTip);
+            node.addEventListener("focus", () => {
+                const rect = node.getBoundingClientRect();
+                showTip(strongText, subText, rect.left + rect.width / 2, rect.top);
+            });
+            node.addEventListener("blur", hideTip);
+        }
+
+        function enrich(r) {
+            const st = statusOf(r);
+            const reported = tsToDate(r.timestamp);
+            const resolved = tsToDate(r.resolved_at);
+            const forwarded = tsToDate(r.forwarded_at);
+            let hours = null;
+            if (st === "Resolved" && reported && resolved) {
+                hours = Math.max(0, (resolved - reported) / 3600000);
+            }
+            return {
+                id: r.id,
+                asset_id: r.asset_id || "",
+                area: areaOf(r.asset_id),
+                type: typeLabel(r.asset_id),
+                issue: r.issue || "Unknown",
+                agency: agencyFor(r.asset_id, r.issue).name,
+                forwarded_to: r.forwarded_to || "",
+                status: st,
+                channel: r.channel === "USSD" ? "USSD (feature phone)" : "QR scan (smartphone)",
+                reported: reported,
+                forwarded: forwarded,
+                resolved: resolved,
+                hours: hours
+            };
+        }
+
+        function filteredRows() {
+            const now = Date.now();
+            return allReports
+                .filter((r) => {
+                    if (!rangeDays) { return true; }
+                    const d = tsToDate(r.timestamp) || new Date();
+                    return (now - d.getTime()) <= rangeDays * 86400000;
+                })
+                .map(enrich);
+        }
+
+        function countBy(rows, keyFn) {
+            const counts = {};
+            rows.forEach((x) => { const k = keyFn(x); counts[k] = (counts[k] || 0) + 1; });
+            return Object.keys(counts)
+                .map((k) => ({ label: k, value: counts[k] }))
+                .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+        }
+
+        function fmtDuration(h) {
+            if (h === null) { return "n/a"; }
+            if (h < 1) { return Math.max(1, Math.round(h * 60)) + " min"; }
+            if (h < 48) { return h.toFixed(1) + " h"; }
+            return (h / 24).toFixed(1) + " days";
+        }
+
+        function kpiTile(label, value, icon, color) {
+            const tile = el("div", "kpi");
+            const l = el("div", "kpi-label");
+            if (icon) {
+                const i = el("span", "kpi-icon", icon);
+                i.style.color = color;
+                i.setAttribute("aria-hidden", "true");
+                l.appendChild(i);
+            }
+            l.appendChild(document.createTextNode(label));
+            tile.appendChild(l);
+            tile.appendChild(el("div", "kpi-value", value));
+            return tile;
+        }
+
+        function renderBars(container, rows) {
+            container.replaceChildren();
+            if (!rows.length) {
+                container.appendChild(el("p", "viz-empty", "No reports in this range."));
+                return;
+            }
+            const total = rows.reduce((s, r) => s + r.value, 0);
+            const max = Math.max.apply(null, rows.map((r) => r.value));
+            rows.forEach((r) => {
+                const row = el("div", "bar-row");
+                row.tabIndex = 0;
+                row.setAttribute("role", "img");
+                const noun = r.value === 1 ? " report" : " reports";
+                row.setAttribute("aria-label", r.label + ": " + r.value + noun);
+                row.appendChild(el("div", "bar-label", r.label));
+                const track = el("div", "bar-track");
+                const fill = el("div", "bar-fill");
+                fill.style.width = (r.value / max * 85) + "%";
+                track.appendChild(fill);
+                track.appendChild(el("span", "bar-value", String(r.value)));
+                row.appendChild(track);
+                attachTip(row, r.value + noun, r.label + " · " + Math.round(r.value / total * 100) + "% of total");
+                container.appendChild(row);
+            });
+        }
+
+        function renderDays(container, tableHost, subHost, rows, days) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const startMs = today.getTime() - (days - 1) * 86400000;
+            const counts = new Array(days).fill(0);
+            rows.forEach((x) => {
+                const d = x.reported || new Date();
+                const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+                const idx = Math.round((dayStart - startMs) / 86400000);
+                if (idx >= 0 && idx < days) { counts[idx] += 1; }
+            });
+
+            function longLabel(i) {
+                return new Date(startMs + i * 86400000).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+            }
+            function axisLabel(i) {
+                const d = new Date(startMs + i * 86400000);
+                return days <= 7
+                    ? d.toLocaleDateString("en-GB", { weekday: "short" })
+                    : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+            }
+
+            subHost.textContent = "Number of reports each day, last " + days + " days";
+            container.replaceChildren();
+
+            const max = Math.max.apply(null, counts);
+            const top = Math.max(4, Math.ceil((max + 1) / 4) * 4);
+            const plot = el("div", "plot");
+            [0, top / 2, top].forEach((v) => {
+                if (v > 0) {
+                    const g = el("div", "gridline");
+                    g.style.bottom = (v / top * 100) + "%";
+                    plot.appendChild(g);
+                }
+                const t = el("span", "ytick", String(v));
+                t.style.bottom = (v / top * 100) + "%";
+                plot.appendChild(t);
+            });
+
+            const cols = el("div", "cols");
+            const peakIndex = max > 0 ? counts.lastIndexOf(max) : -1;
+            counts.forEach((c, i) => {
+                const col = el("div", "col");
+                col.tabIndex = 0;
+                col.setAttribute("role", "img");
+                const noun = c === 1 ? " report" : " reports";
+                col.setAttribute("aria-label", longLabel(i) + ": " + c + noun);
+                if (i === peakIndex) { col.appendChild(el("span", "col-val", String(c))); }
+                if (c > 0) {
+                    const bar = el("div", "col-bar");
+                    bar.style.height = (c / top * 100) + "%";
+                    col.appendChild(bar);
+                }
+                attachTip(col, c + noun, longLabel(i));
+                cols.appendChild(col);
+            });
+            plot.appendChild(cols);
+            container.appendChild(plot);
+
+            const step = days <= 7 ? 1 : 7;
+            const xl = el("div", "xlabels");
+            for (let i = 0; i < days; i++) {
+                xl.appendChild(el("span", null, ((days - 1 - i) % step === 0) ? axisLabel(i) : ""));
+            }
+            container.appendChild(xl);
+
+            // Table view of the same numbers
+            tableHost.replaceChildren();
+            const table = el("table", "data-table");
+            const thead = el("thead");
+            const hr = el("tr");
+            hr.appendChild(el("th", null, "Date"));
+            hr.appendChild(el("th", null, "Reports"));
+            thead.appendChild(hr);
+            table.appendChild(thead);
+            const tbody = el("tbody");
+            for (let i = days - 1; i >= 0; i--) {
+                const tr = el("tr");
+                tr.appendChild(el("td", null, longLabel(i)));
+                tr.appendChild(el("td", null, String(counts[i])));
+                tbody.appendChild(tr);
+            }
+            table.appendChild(tbody);
+            tableHost.appendChild(table);
+        }
+
+        function renderAnalytics() {
+            const rows = filteredRows();
+
+            const pending = rows.filter((x) => x.status === "Pending").length;
+            const forwarded = rows.filter((x) => x.status === "Forwarded").length;
+            const resolved = rows.filter((x) => x.status === "Resolved").length;
+            const timed = rows.filter((x) => x.hours !== null);
+            const avg = timed.length ? timed.reduce((s, x) => s + x.hours, 0) / timed.length : null;
+
+            const kpis = document.getElementById("kpis");
+            kpis.replaceChildren();
+            kpis.appendChild(kpiTile("Total reports", String(rows.length)));
+            kpis.appendChild(kpiTile("Waiting for action", String(pending), "⚠", "var(--v-crit)"));
+            kpis.appendChild(kpiTile("Forwarded to agency", String(forwarded), "➜", "var(--v-warn)"));
+            kpis.appendChild(kpiTile("Resolved", String(resolved), "✓", "var(--v-good)"));
+            kpis.appendChild(kpiTile("Average time to resolve", fmtDuration(avg)));
+
+            document.getElementById("analytics-note").textContent =
+                rangeDays ? "Showing the last " + rangeDays + " days" : "Showing all reports";
+
+            renderBars(document.getElementById("chart-area"), countBy(rows, (x) => x.area));
+            renderBars(document.getElementById("chart-type"), countBy(rows, (x) => x.type));
+            renderBars(document.getElementById("chart-agency"), countBy(rows, (x) => x.agency));
+            renderBars(document.getElementById("chart-issue"), countBy(rows, (x) => x.issue).slice(0, 6));
+            renderBars(
+                document.getElementById("chart-asset"),
+                countBy(rows, (x) => x.asset_id)
+                    .slice(0, 5)
+                    .map((x) => ({
+                        label: (staticAssets[x.label] ? staticAssets[x.label].name : x.label) + " (" + x.label + ")",
+                        value: x.value
+                    }))
+            );
+            renderBars(document.getElementById("chart-channel"), countBy(rows, (x) => x.channel));
+            renderDays(
+                document.getElementById("chart-days"),
+                document.getElementById("days-table"),
+                document.getElementById("days-sub"),
+                rows,
+                rangeDays || 30
+            );
+        }
+
+        // ---------- CSV export (aggregate fields only, no phone numbers) ----------
+        function csvCell(v) {
+            let s = v === null || v === undefined ? "" : String(v);
+            if (/^[=+\-@\t\r]/.test(s)) { s = "'" + s; }
+            if (/[",\r\n]/.test(s)) { s = '"' + s.replace(/"/g, '""') + '"'; }
+            return s;
+        }
+        function isoOrBlank(d) { return d ? d.toISOString() : ""; }
+
+        function downloadCsv() {
+            const rows = filteredRows();
+            const header = ["report_id", "reported_at", "asset_id", "area", "asset_type", "problem", "responsible_agency", "status", "channel", "forwarded_at", "resolved_at", "hours_to_resolve"];
+            const lines = [header.join(",")].concat(rows.map((x) => [
+                x.id, isoOrBlank(x.reported), x.asset_id, x.area, x.type, x.issue, x.agency, x.status, x.channel,
+                isoOrBlank(x.forwarded), isoOrBlank(x.resolved), x.hours === null ? "" : x.hours.toFixed(2)
+            ].map(csvCell).join(",")));
+            const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "smart-mtaa-reports-" + new Date().toISOString().slice(0, 10) + ".csv";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        // ---------- Tabs and controls ----------
+        function showView(name) {
+            const live = name === "live";
+            document.getElementById("view-live").style.display = live ? "" : "none";
+            document.getElementById("view-analytics").style.display = live ? "none" : "";
+            document.getElementById("tab-live").classList.toggle("tab-active", live);
+            document.getElementById("tab-analytics").classList.toggle("tab-active", !live);
+            hideTip();
+            if (live) { setTimeout(() => map.invalidateSize(), 50); }
+        }
+        document.getElementById("tab-live").addEventListener("click", () => showView("live"));
+        document.getElementById("tab-analytics").addEventListener("click", () => showView("analytics"));
+        document.getElementById("range-select").addEventListener("change", (e) => {
+            rangeDays = parseInt(e.target.value, 10) || 0;
+            renderAnalytics();
         });
+        document.getElementById("csv-btn").addEventListener("click", downloadCsv);
+
+        // 6. LIVE FIREBASE STREAM LISTENER
+        const reportsQuery = query(collection(db, "reports"), orderBy("timestamp", "desc"));
+        onSnapshot(reportsQuery, (snapshot) => {
+            allReports = [];
+            snapshot.forEach((doc) => { allReports.push(Object.assign({ id: doc.id }, doc.data())); });
+            renderLive();
+            renderAnalytics();
+        }, (error) => {
+            console.error(error);
+            const feed = document.getElementById("alert-feed");
+            feed.replaceChildren(el("div", "text-center text-red-400 py-8 text-sm", "Could not load live reports. Please refresh the page."));
+        });
+
+        renderAnalytics();
     </script>
 </body>
 </html>

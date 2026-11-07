@@ -24,10 +24,14 @@ app.add_middleware(
 )
 
 
-# 2. Define the incoming data structure
+# 2. Define the incoming data structures
 class ReportModel(BaseModel):
     asset_id: str
     issue: str
+
+
+class ForwardModel(BaseModel):
+    agency: str = ""
 
 
 @app.post("/api/reports")
@@ -46,6 +50,7 @@ async def create_report(report: ReportModel):
             "issue": report.issue,
             "timestamp": firestore.SERVER_TIMESTAMP,
             "status": "Pending",
+            "channel": "QR",
         }
         db.collection("reports").add(report_data)
 
@@ -53,6 +58,32 @@ async def create_report(report: ReportModel):
         asset_ref.update({"status": "Issue Reported"})
 
         return {"status": "success", "message": "Report logged successfully"}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/reports/{report_id}/forward")
+async def forward_report(report_id: str, body: ForwardModel):
+    try:
+        report_ref = db.collection("reports").document(report_id)
+        report_doc = report_ref.get()
+
+        if not report_doc.exists:
+            raise HTTPException(status_code=404, detail="Report not found")
+
+        if report_doc.to_dict().get("status") == "Resolved":
+            raise HTTPException(status_code=400, detail="Report is already resolved")
+
+        report_ref.update({
+            "status": "Forwarded",
+            "forwarded_to": body.agency[:100],
+            "forwarded_at": firestore.SERVER_TIMESTAMP,
+        })
+
+        return {"status": "success", "message": "Report forwarded"}
 
     except HTTPException:
         raise
@@ -92,31 +123,52 @@ async def resolve_report(report_id: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
 # ---------- USSD channel (feature phones) ----------
 
+FIRE = ("Fire Emergency", "Moto / Dharura")
+
+# (English name saved in the database, Kiswahili name shown on the phone)
 ISSUE_MENUS = {
     "WTR": [
         ("Burst Pipe / Water Leak", "Bomba Limepasuka"),
         ("Dry Tap / Outage", "Hakuna Maji"),
+        FIRE,
     ],
     "PWR": [
         ("Transformer / Line Fault", "Hitilafu ya Transfoma"),
         ("Power Outage", "Hakuna Umeme"),
+        FIRE,
     ],
     "SAN": [
-        ("Overflowing Skip", "Taka Zimefurika"),
+        ("Overflowing Waste / Skip", "Taka Zimefurika"),
         ("Illegal Dumping", "Utupaji Taka Haramu"),
+        FIRE,
     ],
     "LGT": [
         ("Streetlight Out", "Taa Haziwaki"),
         ("Damaged Pole", "Nguzo Imeharibika"),
+        FIRE,
+    ],
+    "SWR": [
+        ("Burst Sewage", "Maji Taka Yamepasuka"),
+        ("Blocked Drain / Manhole", "Mfereji Umeziba"),
+        FIRE,
+    ],
+    "RD": [
+        ("Road Blocked", "Barabara Imefungwa"),
+        ("Pothole / Damaged Road", "Shimo Barabarani"),
+        FIRE,
     ],
 }
+GENERIC_MENU = [("Other Fault", "Tatizo Lingine"), FIRE]
 
 
 def find_asset_id(code: str):
     """Accept a full ID (NBI-WTR-KLM01) or a short code (KLM01)."""
     code = code.strip().upper()
+    if not code:
+        return None
     for doc in db.collection("assets").stream():
         if doc.id == code or doc.id.endswith("-" + code):
             return doc.id
@@ -153,8 +205,8 @@ async def ussd_callback(
             return "END Nambari haijapatikana. Jaribu tena."
         return "END Code not found. Please try again."
 
-    asset_type = asset_id.split("-")[1]
-    issues = ISSUE_MENUS.get(asset_type, ISSUE_MENUS["WTR"])
+    asset_type = asset_id.split("-")[1] if "-" in asset_id else ""
+    issues = ISSUE_MENUS.get(asset_type, GENERIC_MENU)
 
     if len(parts) == 2:
         header = "Chagua tatizo:" if sw else "Choose the problem:"
@@ -167,7 +219,7 @@ async def ussd_callback(
     # Step 3: save the report
     choice = parts[2]
     if not choice.isdigit() or not (1 <= int(choice) <= len(issues)):
-        return "END Invalid choice." if not sw else "END Chaguo si sahihi."
+        return "END Chaguo si sahihi." if sw else "END Invalid choice."
 
     issue_text = issues[int(choice) - 1][0]  # always stored in English
 
@@ -182,11 +234,17 @@ async def ussd_callback(
         })
         db.collection("assets").document(asset_id).update({"status": "Issue Reported"})
     except Exception:
-        return "END Error. Please try again." if not sw else "END Hitilafu. Jaribu tena."
+        return "END Hitilafu. Jaribu tena." if sw else "END Error. Please try again."
+
+    if issue_text.startswith("Fire"):
+        if sw:
+            return "END Ripoti imetumwa. Ikiwa moto unawaka, piga 999 au 112 SASA."
+        return "END Report sent. If the fire is burning, call 999 or 112 NOW."
 
     if sw:
         return "END Asante. Ripoti yako imetumwa kwa kaunti."
     return "END Thank you. Your report has been sent to the county."
+
 
 if __name__ == "__main__":
     import uvicorn

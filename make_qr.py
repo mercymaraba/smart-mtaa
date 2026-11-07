@@ -18,6 +18,8 @@ ASSETS = [
     ("NBI-PWR-WST02", "Westlands, Muthithi Road Substation"),
     ("NBI-SAN-CBD01", "CBD, Moi Avenue Public Skip"),
     ("NBI-LGT-CBD02", "CBD, Kenyatta Avenue Streetlight"),
+    ("NBI-SWR-KLM03", "Kilimani, Argwings Kodhek Road Manhole"),
+    ("NBI-RD-WST03", "Westlands, Waiyaki Way Road Point"),
 ]
 
 GREEN = (5, 150, 105)
@@ -31,7 +33,7 @@ FONT_PATHS = [
     "/Library/Fonts/Arial.ttf",
 ]
 
-W, H = 900, 1450
+W, H = 900, 1500
 QR_SIZE = 640
 
 
@@ -102,6 +104,9 @@ def make_card(asset_id, name):
     code_line = "Code / Nambari: " + short_code
     code_font = fit_font(draw, code_line, W - 140, 40, bold=True)
     centered(draw, code_line, 1348, code_font, "white")
+    safety = "Fire or danger? Call 999 / 112 first.  Moto? Piga 999 / 112."
+    safety_font = fit_font(draw, safety, W - 100, 30, bold=True)
+    centered(draw, safety, 1432, safety_font, (185, 28, 28))
 
     # Thin border
     draw.rectangle([8, 8, W - 8, H - 8], outline=(209, 213, 219), width=4)

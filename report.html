@@ -25,24 +25,12 @@
 
     <div>
       <p id="select-label" class="text-sm font-semibold text-gray-700 mb-2"></p>
-      <div class="space-y-2">
-        <button class="issue-btn w-full text-left border-2 border-gray-200 rounded-xl p-3" data-issue="Burst Pipe / Water Leak" data-key="burst">
-          <span class="block font-semibold text-gray-800" id="burst-title"></span>
-          <span class="block text-xs text-gray-500" id="burst-desc"></span>
-        </button>
-        <button class="issue-btn w-full text-left border-2 border-gray-200 rounded-xl p-3" data-issue="Dry Tap / Outage" data-key="dry">
-          <span class="block font-semibold text-gray-800" id="dry-title"></span>
-          <span class="block text-xs text-gray-500" id="dry-desc"></span>
-        </button>
-        <button class="issue-btn w-full text-left border-2 border-gray-200 rounded-xl p-3" data-issue="Transformer / Line Fault" data-key="power">
-          <span class="block font-semibold text-gray-800" id="power-title"></span>
-          <span class="block text-xs text-gray-500" id="power-desc"></span>
-        </button>
-      </div>
+      <div id="issue-list" class="space-y-2"></div>
     </div>
 
     <button id="submit-btn" class="w-full bg-emerald-600 text-white font-semibold rounded-xl py-3"></button>
     <p id="error-msg" class="text-sm text-red-600 text-center hidden"></p>
+    <p id="safety-note" class="text-xs text-gray-500 text-center"></p>
   </div>
 
   <script>
@@ -53,43 +41,111 @@
     const params = new URLSearchParams(window.location.search);
     const assetId = params.get('asset') || 'NBI-WTR-KLM01';
 
+    // The asset type is the middle part of the ID: NBI-WTR-KLM01 -> WTR
+    const assetType = (assetId.split('-')[1] || '').toUpperCase();
+
+    // Problems offered for each type of asset.
+    // "issue" is always sent in English so the dashboard stays consistent.
+    const FIRE = {
+      issue: 'Fire Emergency',
+      fire: true,
+      sw: ['Moto / Dharura', 'Moto unawaka. Piga 999 / 112 kwanza'],
+      en: ['Fire Emergency', 'Active fire. Call 999 / 112 first']
+    };
+
+    const CATALOG = {
+      WTR: [
+        { issue: 'Burst Pipe / Water Leak',
+          sw: ['Bomba Limepasuka / Maji Yanavuja', 'Mafuriko au maji yanavuja kila mara'],
+          en: ['Burst Pipe / Water Leak', 'Flooding or persistent surface leaking'] },
+        { issue: 'Dry Tap / Outage',
+          sw: ['Maji Hakuna', 'Maji hayatoki kabisa au shinikizo ni sifuri'],
+          en: ['Dry Tap / Outage', 'Total loss of water pressure or supply'] },
+        FIRE
+      ],
+      PWR: [
+        { issue: 'Transformer / Line Fault',
+          sw: ['Hitilafu ya Transfoma / Umeme', 'Giza totoro au waya hatari'],
+          en: ['Transformer / Line Fault', 'Power blackout or explosive wiring issue'] },
+        { issue: 'Power Outage',
+          sw: ['Hakuna Umeme', 'Umeme umekatika katika eneo hili'],
+          en: ['Power Outage', 'No electricity in this area'] },
+        FIRE
+      ],
+      SAN: [
+        { issue: 'Overflowing Waste / Skip',
+          sw: ['Taka Zimefurika', 'Pipa la taka limejaa au taka zimetapakaa'],
+          en: ['Overflowing Waste / Skip', 'Skip is full or waste is spilling onto the road'] },
+        { issue: 'Illegal Dumping',
+          sw: ['Utupaji Taka Haramu', 'Taka zimetupwa mahali pasipostahili'],
+          en: ['Illegal Dumping', 'Waste dumped where it should not be'] },
+        FIRE
+      ],
+      LGT: [
+        { issue: 'Streetlight Out',
+          sw: ['Taa ya Barabarani Haiwaki', 'Taa imezimika au inazimika mara kwa mara'],
+          en: ['Streetlight Out', 'Light is off or keeps flickering'] },
+        { issue: 'Damaged Pole',
+          sw: ['Nguzo Imeharibika', 'Nguzo imeinama, imevunjika au waya zinaning\'inia'],
+          en: ['Damaged Pole', 'Pole is leaning, broken or cables are hanging'] },
+        FIRE
+      ],
+      SWR: [
+        { issue: 'Burst Sewage',
+          sw: ['Maji Taka Yamepasuka', 'Maji taka yanatoka barabarani au karibu na nyumba'],
+          en: ['Burst Sewage', 'Raw sewage flowing onto the road or near homes'] },
+        { issue: 'Blocked Drain / Manhole',
+          sw: ['Mfereji / Mashimo ya Maji Taka Yameziba', 'Mfereji umeziba au mfuniko wa shimo umeondoka'],
+          en: ['Blocked Drain / Manhole', 'Drain is blocked or the manhole cover is missing'] },
+        FIRE
+      ],
+      RD: [
+        { issue: 'Road Blocked',
+          sw: ['Barabara Imefungwa', 'Barabara haipitiki kwa sababu ya kizuizi'],
+          en: ['Road Blocked', 'Road cannot be used because of an obstruction'] },
+        { issue: 'Pothole / Damaged Road',
+          sw: ['Shimo / Barabara Imeharibika', 'Mashimo makubwa au barabara iliyobomoka'],
+          en: ['Pothole / Damaged Road', 'Large pothole or broken road surface'] },
+        FIRE
+      ]
+    };
+    const GENERIC = [
+      { issue: 'Other Fault',
+        sw: ['Tatizo Lingine', 'Tatizo kwenye kifaa hiki cha umma'],
+        en: ['Other Fault', 'Another problem with this public asset'] },
+      FIRE
+    ];
+    const problems = CATALOG[assetType] || GENERIC;
+
     const text = {
       sw: {
         subtitle: 'Tovuti ya Kuripoti Miundombinu ya Umma',
         tag: 'Lebo Imethibitishwa',
         select: 'Chagua tatizo lililopo',
-        burstTitle: 'Bomba Limepasuka / Maji Yanavuja',
-        burstDesc: 'Mafuriko au maji yanavuja kila mara',
-        dryTitle: 'Maji Hakuna',
-        dryDesc: 'Maji hayatoki kabisa au shinikizo ni sifuri',
-        powerTitle: 'Hitilafu ya Transfoma / Umeme',
-        powerDesc: 'Giza totoro au waya hatari',
         submit: 'Tuma Ripoti',
         sending: 'Inatuma...',
         pick: 'Tafadhali chagua tatizo kwanza.',
         fail: 'Imeshindwa kutuma. Jaribu tena.',
         doneTitle: 'Ripoti Imepokelewa!',
-        doneMsg: 'Timu ya matengenezo imetumwa kwa lebo ',
+        doneMsg: 'Ripoti yako imetumwa kwa kaunti na itapelekwa kwa taasisi husika. Lebo: ',
+        fireDone: 'Ikiwa moto bado unawaka, piga 999 au 112 sasa hivi.',
         thanks: 'Asante kwa kuripoti.',
+        safety: 'Moto au hatari kwa maisha? Piga 999 au 112 kwanza.',
         switchTo: 'English'
       },
       en: {
         subtitle: 'Public Infrastructure Reporting Portal',
         tag: 'Verified System Tag Found',
         select: 'Select the Active Problem',
-        burstTitle: 'Burst Pipe / Water Leak',
-        burstDesc: 'Flooding or persistent surface leaking',
-        dryTitle: 'Dry Tap / Outage',
-        dryDesc: 'Total loss of water pressure or supply',
-        powerTitle: 'Transformer / Line Fault',
-        powerDesc: 'Power blackout or explosive wiring issue',
         submit: 'Submit Incident Dispatch',
         sending: 'Transmitting to County Servers...',
         pick: 'Please select a problem first.',
         fail: 'Could not send. Please try again.',
         doneTitle: 'Dispatch Received!',
-        doneMsg: 'The maintenance crew has been routed to asset tag ',
+        doneMsg: 'Your report has been sent to the county and will be forwarded to the responsible agency. Tag: ',
+        fireDone: 'If the fire is still burning, call 999 or 112 right now.',
         thanks: 'Thank you for reporting.',
+        safety: 'Fire or danger to life? Call 999 or 112 first.',
         switchTo: 'Kiswahili'
       }
     };
@@ -98,6 +154,40 @@
     try { lang = localStorage.getItem('lang') || 'sw'; } catch (e) {}
     let selectedIssue = null;
 
+    const BASE_CLASS = 'issue-btn w-full text-left border-2 rounded-xl p-3 ';
+    function btnClass(problem, selected) {
+      if (problem.fire) {
+        return BASE_CLASS + (selected ? 'border-red-500 bg-red-50' : 'border-red-200');
+      }
+      return BASE_CLASS + (selected ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200');
+    }
+
+    function renderIssues() {
+      const list = document.getElementById('issue-list');
+      list.replaceChildren();
+      problems.forEach(problem => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = btnClass(problem, selectedIssue === problem.issue);
+
+        const title = document.createElement('span');
+        title.className = 'block font-semibold ' + (problem.fire ? 'text-red-700' : 'text-gray-800');
+        title.textContent = problem[lang][0];
+
+        const desc = document.createElement('span');
+        desc.className = 'block text-xs text-gray-500';
+        desc.textContent = problem[lang][1];
+
+        btn.appendChild(title);
+        btn.appendChild(desc);
+        btn.addEventListener('click', () => {
+          selectedIssue = problem.issue;
+          renderIssues();
+        });
+        list.appendChild(btn);
+      });
+    }
+
     function render() {
       const t = text[lang];
       document.documentElement.lang = lang;
@@ -105,14 +195,10 @@
       document.getElementById('tag-label').textContent = t.tag;
       document.getElementById('asset-id').textContent = assetId;
       document.getElementById('select-label').textContent = t.select;
-      document.getElementById('burst-title').textContent = t.burstTitle;
-      document.getElementById('burst-desc').textContent = t.burstDesc;
-      document.getElementById('dry-title').textContent = t.dryTitle;
-      document.getElementById('dry-desc').textContent = t.dryDesc;
-      document.getElementById('power-title').textContent = t.powerTitle;
-      document.getElementById('power-desc').textContent = t.powerDesc;
       document.getElementById('submit-btn').textContent = t.submit;
       document.getElementById('lang-btn').textContent = t.switchTo;
+      document.getElementById('safety-note').textContent = t.safety;
+      renderIssues();
     }
 
     document.getElementById('lang-btn').addEventListener('click', () => {
@@ -121,17 +207,41 @@
       render();
     });
 
-    document.querySelectorAll('.issue-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        selectedIssue = btn.dataset.issue;
-        document.querySelectorAll('.issue-btn').forEach(b => {
-          b.classList.remove('border-emerald-500', 'bg-emerald-50');
-          b.classList.add('border-gray-200');
-        });
-        btn.classList.remove('border-gray-200');
-        btn.classList.add('border-emerald-500', 'bg-emerald-50');
-      });
-    });
+    function showDone(t, wasFire) {
+      const card = document.getElementById('app-card');
+      card.replaceChildren();
+
+      const wrap = document.createElement('div');
+      wrap.className = 'text-center py-10 space-y-3';
+
+      const icon = document.createElement('div');
+      icon.className = 'text-5xl';
+      icon.textContent = '✅';
+
+      const heading = document.createElement('h2');
+      heading.className = 'text-xl font-bold text-gray-800';
+      heading.textContent = t.doneTitle;
+
+      const msg = document.createElement('p');
+      msg.className = 'text-gray-600';
+      msg.appendChild(document.createTextNode(t.doneMsg));
+      const tag = document.createElement('b');
+      tag.textContent = assetId;
+      msg.appendChild(tag);
+      msg.appendChild(document.createTextNode('. ' + t.thanks));
+
+      wrap.appendChild(icon);
+      wrap.appendChild(heading);
+      wrap.appendChild(msg);
+
+      if (wasFire) {
+        const fire = document.createElement('p');
+        fire.className = 'text-red-700 font-semibold';
+        fire.textContent = t.fireDone;
+        wrap.appendChild(fire);
+      }
+      card.appendChild(wrap);
+    }
 
     document.getElementById('submit-btn').addEventListener('click', async () => {
       const t = text[lang];
@@ -149,7 +259,6 @@
       btn.textContent = t.sending;
 
       try {
-        // The issue is always sent in English so the dashboard stays consistent
         const response = await fetch(ENDPOINT, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -157,12 +266,8 @@
         });
 
         if (response.ok) {
-          document.getElementById('app-card').innerHTML =
-            '<div class="text-center py-10 space-y-3">' +
-            '<div class="text-5xl">✅</div>' +
-            '<h2 class="text-xl font-bold text-gray-800">' + t.doneTitle + '</h2>' +
-            '<p class="text-gray-600">' + t.doneMsg + '<b>' + assetId + '</b>. ' + t.thanks + '</p>' +
-            '</div>';
+          const wasFire = problems.some(p => p.issue === selectedIssue && p.fire);
+          showDone(t, wasFire);
         } else {
           throw new Error('Bad response');
         }
