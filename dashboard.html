@@ -20,20 +20,22 @@
         .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
 
         /* Tabs */
-        .tab-btn { font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 8px; color: #9ca3af; background: transparent; }
-        .tab-btn:hover { color: #f3f4f6; }
-        .tab-active { background: #374151; color: #34d399; }
+        .tab-btn { font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 9999px; color: #cbd5e1; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12); }
+        .tab-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.16); }
+        .tab-active { background: #10b981; color: #022c1c; border-color: #34d399; }
+        .tab-active:hover { background: #34d399; color: #022c1c; }
+        .flag-stripe { height: 4px; background: linear-gradient(90deg, #000000 0 30%, #ffffff 30% 32%, #bb0000 32% 68%, #ffffff 68% 70%, #006600 70% 100%); }
 
         /* Analytics chart tokens (dark surface) */
         :root {
-            --v-surface: #1a1a19;
+            --v-surface: #172033;
             --v-ink: #f0efec;
             --v-ink2: #c3c2b7;
             --v-muted: #898781;
-            --v-grid: #2c2c2a;
-            --v-axis: #383835;
+            --v-grid: #26324a;
+            --v-axis: #3a4866;
             --v-series: #3987e5;
-            --v-border: rgba(255, 255, 255, 0.10);
+            --v-border: rgba(148, 163, 184, 0.20);
             --v-good: #0ca30c;
             --v-warn: #fab219;
             --v-crit: #d03b3b;
@@ -53,6 +55,7 @@
         .bar-label { width: 40%; max-width: 200px; font-size: 12px; line-height: 1.25; color: var(--v-ink2); }
         .bar-track { flex: 1; display: flex; align-items: center; min-width: 0; }
         .bar-fill { height: 14px; min-width: 2px; background: var(--v-series); border-radius: 0 4px 4px 0; }
+        .viz-card, .kpi { border-top-width: 3px; }
         .bar-value { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--v-ink); }
 
         .plot { position: relative; height: 140px; margin-left: 32px; border-bottom: 1px solid var(--v-axis); }
@@ -61,7 +64,7 @@
         .cols { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; }
         .col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 1px; }
         .col:hover, .col:focus-visible { background: rgba(255, 255, 255, 0.05); outline: none; }
-        .col-bar { width: 100%; max-width: 24px; background: var(--v-series); border-radius: 4px 4px 0 0; }
+        .col-bar { width: 100%; max-width: 24px; background: #22d3ee; border-radius: 4px 4px 0 0; }
         .col:hover .col-bar, .col:focus-visible .col-bar { filter: brightness(1.2); }
         .col-val { font-size: 11px; line-height: 14px; font-weight: 600; color: var(--v-ink); margin-bottom: 2px; }
         .xlabels { display: flex; margin-left: 32px; margin-top: 4px; }
@@ -75,31 +78,33 @@
         #viz-tooltip strong { display: block; font-size: 13px; color: var(--v-ink); }
     </style>
 </head>
-<body class="bg-gray-900 text-gray-100 font-sans h-screen flex flex-col">
+<body class="bg-slate-950 text-gray-100 font-sans h-screen flex flex-col">
 
     <!-- Top Navigation Header -->
-    <header class="bg-gray-800 border-b border-gray-700 px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-3 shadow-md">
+    <header class="bg-gradient-to-r from-slate-900 via-emerald-900 to-slate-900 px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-3 shadow-md">
         <div class="flex items-center space-x-3">
             <span class="text-2xl">🇰🇪</span>
-            <h1 class="text-xl font-bold tracking-wide text-emerald-400">Smart-Mtaa</h1>
-            <span class="text-xs uppercase tracking-widest bg-gray-700 text-gray-300 px-2 py-0.5 rounded">County Command Console</span>
+            <h1 class="text-xl font-extrabold tracking-wide text-white">Smart-Mtaa</h1>
+            <span class="text-xs uppercase tracking-widest bg-white/10 border border-white/20 text-emerald-100 px-2 py-0.5 rounded">County Command Console</span>
         </div>
         <nav class="flex items-center gap-1" aria-label="Views">
             <button id="tab-live" type="button" class="tab-btn tab-active">Live map</button>
             <button id="tab-analytics" type="button" class="tab-btn">Analytics</button>
         </nav>
-        <div class="text-sm text-gray-400 hidden sm:block">
+        <div class="text-sm text-emerald-100/80 hidden sm:block">
             Live Stream Network Status: <span class="text-emerald-400 font-semibold">● Connected</span>
         </div>
     </header>
+    <div class="flag-stripe" aria-hidden="true"></div>
 
     <!-- VIEW 1: Live map and alert feed -->
     <main id="view-live" class="flex flex-1 overflow-hidden">
 
         <!-- Left Side: Live Feed Stream -->
-        <section class="w-1/3 bg-gray-800 border-r border-gray-700 flex flex-col hidden md:flex">
-            <div class="p-4 border-b border-gray-700 bg-gray-850">
-                <h2 class="text-sm font-semibold tracking-wider text-gray-400 uppercase">Incoming Dispatch Alerts</h2>
+        <section class="w-1/3 bg-slate-900 border-r border-slate-700 flex flex-col hidden md:flex">
+            <div class="p-4 border-b border-slate-700 bg-gradient-to-r from-slate-800 to-slate-900 flex items-center justify-between">
+                <h2 class="text-sm font-semibold tracking-wider text-sky-200 uppercase">Incoming Dispatch Alerts</h2>
+                <span id="alert-count" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">0 open</span>
             </div>
             <!-- Alert Cards Inject Here via JS -->
             <div id="alert-feed" class="flex-1 overflow-y-auto p-4 space-y-3">
@@ -123,51 +128,51 @@
             <!-- One filter row above the charts -->
             <div class="flex flex-wrap items-center gap-3">
                 <label for="range-select" class="text-xs text-gray-400">Date range</label>
-                <select id="range-select" class="bg-gray-800 border border-gray-700 text-sm text-gray-200 rounded-lg px-3 py-1.5">
+                <select id="range-select" class="bg-slate-800 border border-sky-500/40 text-sm text-gray-100 rounded-lg px-3 py-1.5">
                     <option value="7">Last 7 days</option>
                     <option value="30" selected>Last 30 days</option>
                     <option value="0">All time</option>
                 </select>
-                <button id="csv-btn" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-200">Download CSV</button>
+                <button id="csv-btn" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white">Download CSV</button>
                 <span id="analytics-note" class="text-xs text-gray-500"></span>
             </div>
 
             <div id="kpis" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="viz-card">
+                <div class="viz-card" style="border-top-color: #a78bfa">
                     <div class="viz-title">Reports by area</div>
                     <div class="viz-sub">Which neighbourhoods report the most faults</div>
                     <div id="chart-area"></div>
                 </div>
-                <div class="viz-card">
+                <div class="viz-card" style="border-top-color: #38bdf8">
                     <div class="viz-title">Reports by asset type</div>
                     <div class="viz-sub">Water, power, sanitation, lighting, sewer and roads</div>
                     <div id="chart-type"></div>
                 </div>
-                <div class="viz-card">
+                <div class="viz-card" style="border-top-color: #2dd4bf">
                     <div class="viz-title">Reports by responsible agency</div>
                     <div class="viz-sub">Who each fault needs to be routed to</div>
                     <div id="chart-agency"></div>
                 </div>
-                <div class="viz-card">
+                <div class="viz-card" style="border-top-color: #e879f9">
                     <div class="viz-title">Most common problems</div>
                     <div class="viz-sub">Top problems reported by citizens</div>
                     <div id="chart-issue"></div>
                 </div>
-                <div class="viz-card">
+                <div class="viz-card" style="border-top-color: #60a5fa">
                     <div class="viz-title">Repeat offenders</div>
                     <div class="viz-sub">Assets with the most reports, useful for maintenance planning</div>
                     <div id="chart-asset"></div>
                 </div>
-                <div class="viz-card">
+                <div class="viz-card" style="border-top-color: #c084fc">
                     <div class="viz-title">How reports arrive</div>
                     <div class="viz-sub">Smartphone QR scans versus feature phone USSD</div>
                     <div id="chart-channel"></div>
                 </div>
             </div>
 
-            <div class="viz-card">
+            <div class="viz-card" style="border-top-color: #22d3ee">
                 <div class="viz-title">Reports per day</div>
                 <div class="viz-sub" id="days-sub"></div>
                 <div id="chart-days"></div>
@@ -246,14 +251,17 @@
             roads:      { name: "Nairobi City County Roads / KURA", short: "County Roads" },
             fire:       { name: "Nairobi County Fire & Disaster Management", short: "Fire Services" }
         };
+        // Same icons as the citizen report page, with colours tuned for the dark dashboard
         const TYPES = {
-            WTR: { label: "Water", agency: "water" },
-            SWR: { label: "Sewer", agency: "water" },
-            PWR: { label: "Power", agency: "power" },
-            SAN: { label: "Sanitation", agency: "sanitation" },
-            LGT: { label: "Lighting", agency: "lighting" },
-            RD:  { label: "Roads", agency: "roads" }
+            WTR: { label: "Water", agency: "water", emoji: "💧", color: "#38bdf8" },
+            SWR: { label: "Sewer", agency: "water", emoji: "🕳️", color: "#c08457" },
+            PWR: { label: "Power", agency: "power", emoji: "⚡", color: "#fb923c" },
+            SAN: { label: "Sanitation", agency: "sanitation", emoji: "♻️", color: "#4ade80" },
+            LGT: { label: "Lighting", agency: "lighting", emoji: "💡", color: "#facc15" },
+            RD:  { label: "Roads", agency: "roads", emoji: "🚧", color: "#94a3b8" }
         };
+        const TYPE_COLOR_BY_LABEL = {};
+        Object.keys(TYPES).forEach((k) => { TYPE_COLOR_BY_LABEL[TYPES[k].label] = TYPES[k].color; });
 
         // Small helpers
         function el(tag, cls, text) {
@@ -317,9 +325,9 @@
         }
 
         const CARD_CLASS = {
-            Pending: "p-4 rounded-lg bg-gray-900 border border-red-500/30 critical-blink shadow transition duration-300",
-            Forwarded: "p-4 rounded-lg bg-gray-900 border border-amber-500/40 shadow",
-            Resolved: "p-4 rounded-lg bg-gray-900 border border-emerald-500/30 shadow opacity-70"
+            Pending: "p-4 rounded-lg bg-slate-800 border border-red-500/30 border-l-4 border-l-red-500 critical-blink shadow transition duration-300",
+            Forwarded: "p-4 rounded-lg bg-slate-800 border border-amber-500/40 border-l-4 border-l-amber-500 shadow",
+            Resolved: "p-4 rounded-lg bg-slate-800 border border-emerald-500/30 border-l-4 border-l-emerald-500 shadow opacity-70"
         };
         const BADGE_CLASS = {
             Pending: "text-xs font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30",
@@ -341,6 +349,14 @@
             left.appendChild(el("span", BADGE_CLASS[st], BADGE_TEXT[st]));
             if (r.channel === "USSD") {
                 left.appendChild(el("span", "text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-700 text-gray-300", "USSD"));
+            }
+            const tinfo = TYPES[typeCode(r.asset_id)];
+            if (tinfo) {
+                const chip = el("span", "text-[10px] font-bold px-1.5 py-0.5 rounded", tinfo.emoji + " " + tinfo.label);
+                chip.style.backgroundColor = tinfo.color + "26";
+                chip.style.color = tinfo.color;
+                chip.style.border = "1px solid " + tinfo.color + "66";
+                left.appendChild(chip);
             }
             head.appendChild(left);
             head.appendChild(el("span", "text-xs text-gray-500", when ? fmtDateTime(when) : "Just now"));
@@ -439,6 +455,13 @@
                 feed.appendChild(buildCard(r, st));
             });
 
+            const openCount = allReports.filter((r) => statusOf(r) !== "Resolved").length;
+            const countEl = document.getElementById("alert-count");
+            countEl.textContent = openCount + " open";
+            countEl.className = "text-xs font-bold px-2 py-0.5 rounded-full border " + (openCount
+                ? "bg-red-500/20 text-red-300 border-red-500/40"
+                : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40");
+
             updateMarkers(assetState);
         }
 
@@ -522,8 +545,9 @@
             return (h / 24).toFixed(1) + " days";
         }
 
-        function kpiTile(label, value, icon, color) {
+        function kpiTile(label, value, icon, color, accent) {
             const tile = el("div", "kpi");
+            tile.style.borderTopColor = accent;
             const l = el("div", "kpi-label");
             if (icon) {
                 const i = el("span", "kpi-icon", icon);
@@ -537,7 +561,7 @@
             return tile;
         }
 
-        function renderBars(container, rows) {
+        function renderBars(container, rows, color) {
             container.replaceChildren();
             if (!rows.length) {
                 container.appendChild(el("p", "viz-empty", "No reports in this range."));
@@ -555,6 +579,8 @@
                 const track = el("div", "bar-track");
                 const fill = el("div", "bar-fill");
                 fill.style.width = (r.value / max * 85) + "%";
+                const c = typeof color === "function" ? color(r.label) : color;
+                if (c) { fill.style.background = c; }
                 track.appendChild(fill);
                 track.appendChild(el("span", "bar-value", String(r.value)));
                 row.appendChild(track);
@@ -660,19 +686,19 @@
 
             const kpis = document.getElementById("kpis");
             kpis.replaceChildren();
-            kpis.appendChild(kpiTile("Total reports", String(rows.length)));
-            kpis.appendChild(kpiTile("Waiting for action", String(pending), "⚠", "var(--v-crit)"));
-            kpis.appendChild(kpiTile("Forwarded to agency", String(forwarded), "➜", "var(--v-warn)"));
-            kpis.appendChild(kpiTile("Resolved", String(resolved), "✓", "var(--v-good)"));
-            kpis.appendChild(kpiTile("Average time to resolve", fmtDuration(avg)));
+            kpis.appendChild(kpiTile("Total reports", String(rows.length), "", "", "#60a5fa"));
+            kpis.appendChild(kpiTile("Waiting for action", String(pending), "⚠", "var(--v-crit)", "var(--v-crit)"));
+            kpis.appendChild(kpiTile("Forwarded to agency", String(forwarded), "➜", "var(--v-warn)", "var(--v-warn)"));
+            kpis.appendChild(kpiTile("Resolved", String(resolved), "✓", "var(--v-good)", "var(--v-good)"));
+            kpis.appendChild(kpiTile("Average time to resolve", fmtDuration(avg), "", "", "#22d3ee"));
 
             document.getElementById("analytics-note").textContent =
                 rangeDays ? "Showing the last " + rangeDays + " days" : "Showing all reports";
 
-            renderBars(document.getElementById("chart-area"), countBy(rows, (x) => x.area));
-            renderBars(document.getElementById("chart-type"), countBy(rows, (x) => x.type));
-            renderBars(document.getElementById("chart-agency"), countBy(rows, (x) => x.agency));
-            renderBars(document.getElementById("chart-issue"), countBy(rows, (x) => x.issue).slice(0, 6));
+            renderBars(document.getElementById("chart-area"), countBy(rows, (x) => x.area), "#a78bfa");
+            renderBars(document.getElementById("chart-type"), countBy(rows, (x) => x.type), (label) => TYPE_COLOR_BY_LABEL[label] || "#94a3b8");
+            renderBars(document.getElementById("chart-agency"), countBy(rows, (x) => x.agency), "#2dd4bf");
+            renderBars(document.getElementById("chart-issue"), countBy(rows, (x) => x.issue).slice(0, 6), "#e879f9");
             renderBars(
                 document.getElementById("chart-asset"),
                 countBy(rows, (x) => x.asset_id)
@@ -680,9 +706,10 @@
                     .map((x) => ({
                         label: (staticAssets[x.label] ? staticAssets[x.label].name : x.label) + " (" + x.label + ")",
                         value: x.value
-                    }))
+                    })),
+                "#60a5fa"
             );
-            renderBars(document.getElementById("chart-channel"), countBy(rows, (x) => x.channel));
+            renderBars(document.getElementById("chart-channel"), countBy(rows, (x) => x.channel), (label) => label.indexOf("USSD") === 0 ? "#c084fc" : "#60a5fa");
             renderDays(
                 document.getElementById("chart-days"),
                 document.getElementById("days-table"),
