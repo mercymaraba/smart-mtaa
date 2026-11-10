@@ -6,31 +6,39 @@
   <title>Smart-Mtaa Citizen Report</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-50 font-sans min-h-screen flex items-center justify-center p-4">
+<body id="page" class="bg-gray-50 font-sans min-h-screen flex items-center justify-center p-4">
 
-  <div id="app-card" class="bg-white w-full max-w-md rounded-2xl shadow-lg p-6 space-y-5">
+  <div id="app-card" class="bg-white w-full max-w-md rounded-3xl shadow-xl overflow-hidden">
 
-    <div class="flex justify-between items-start">
-      <div>
-        <h1 class="text-xl font-bold text-gray-800">Smart-Mtaa</h1>
-        <p id="subtitle" class="text-xs text-gray-500"></p>
+    <div id="hero" class="bg-gradient-to-br from-emerald-500 to-emerald-700 text-white p-6">
+      <div class="flex justify-between items-start">
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight">Smart-Mtaa</h1>
+          <p id="subtitle" class="text-xs opacity-90"></p>
+        </div>
+        <button id="lang-btn" class="text-xs font-semibold bg-white/25 border border-white/50 rounded-full px-3 py-1"></button>
       </div>
-      <button id="lang-btn" class="text-xs border border-gray-300 rounded-lg px-3 py-1 text-gray-700">English</button>
+      <div class="flex items-center gap-4 mt-6">
+        <div id="asset-emoji" class="text-5xl bg-white/25 rounded-2xl w-20 h-20 flex items-center justify-center" aria-hidden="true"></div>
+        <div class="min-w-0">
+          <p id="type-name" class="text-sm font-semibold uppercase tracking-wide opacity-90"></p>
+          <p id="asset-id" class="text-xl font-extrabold break-all"></p>
+          <p id="tag-label" class="text-xs font-medium opacity-90"></p>
+        </div>
+      </div>
     </div>
 
-    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-      <p id="tag-label" class="text-xs text-emerald-700 font-medium"></p>
-      <p id="asset-id" class="text-lg font-bold text-emerald-800"></p>
-    </div>
+    <div id="content" class="p-6 space-y-5">
+      <p id="civic" class="text-sm font-medium rounded-xl px-4 py-3"></p>
+      <div>
+        <p id="select-label" class="text-sm font-semibold text-gray-700 mb-2"></p>
+        <div id="issue-list" class="space-y-2"></div>
+      </div>
 
-    <div>
-      <p id="select-label" class="text-sm font-semibold text-gray-700 mb-2"></p>
-      <div id="issue-list" class="space-y-2"></div>
+      <button id="submit-btn" class="w-full bg-emerald-600 text-white font-semibold rounded-xl py-3 shadow disabled:opacity-60"></button>
+      <p id="error-msg" class="text-sm text-red-600 text-center hidden"></p>
+      <p id="safety-note" class="text-xs text-gray-500 text-center"></p>
     </div>
-
-    <button id="submit-btn" class="w-full bg-emerald-600 text-white font-semibold rounded-xl py-3"></button>
-    <p id="error-msg" class="text-sm text-red-600 text-center hidden"></p>
-    <p id="safety-note" class="text-xs text-gray-500 text-center"></p>
   </div>
 
   <script>
@@ -117,6 +125,33 @@
     ];
     const problems = CATALOG[assetType] || GENERIC;
 
+    // Colour and icon for each type of asset. Class names are written out in full so Tailwind can see them.
+    const THEMES = {
+      WTR: { emoji: '💧', name: { sw: 'Maji', en: 'Water' },
+        page: 'bg-sky-50', hero: 'from-sky-500 to-blue-700 text-white',
+        sel: 'border-sky-500 bg-sky-50', btn: 'bg-sky-600', ok: 'bg-sky-100 text-sky-700' },
+      PWR: { emoji: '⚡', name: { sw: 'Umeme', en: 'Power' },
+        page: 'bg-amber-50', hero: 'from-amber-300 to-orange-500 text-gray-900',
+        sel: 'border-orange-500 bg-orange-50', btn: 'bg-orange-700', ok: 'bg-orange-100 text-orange-700' },
+      SAN: { emoji: '♻️', name: { sw: 'Taka', en: 'Waste' },
+        page: 'bg-green-50', hero: 'from-green-500 to-emerald-700 text-white',
+        sel: 'border-green-500 bg-green-50', btn: 'bg-green-700', ok: 'bg-green-100 text-green-700' },
+      LGT: { emoji: '💡', name: { sw: 'Taa za Barabarani', en: 'Streetlight' },
+        page: 'bg-yellow-50', hero: 'from-yellow-300 to-yellow-500 text-gray-900',
+        sel: 'border-yellow-500 bg-yellow-50', btn: 'bg-yellow-700', ok: 'bg-yellow-100 text-yellow-800' },
+      SWR: { emoji: '🕳️', name: { sw: 'Maji Taka', en: 'Sewer' },
+        page: 'bg-stone-100', hero: 'from-amber-800 to-stone-800 text-white',
+        sel: 'border-amber-700 bg-amber-50', btn: 'bg-amber-800', ok: 'bg-amber-100 text-amber-800' },
+      RD: { emoji: '🚧', name: { sw: 'Barabara', en: 'Road' },
+        page: 'bg-slate-100', hero: 'from-slate-600 to-slate-800 text-white',
+        sel: 'border-slate-500 bg-slate-100', btn: 'bg-slate-700', ok: 'bg-slate-200 text-slate-700' }
+    };
+    const GENERIC_THEME = { emoji: '📍', name: { sw: 'Kifaa cha Umma', en: 'Public Asset' },
+      page: 'bg-gray-50', hero: 'from-emerald-500 to-emerald-700 text-white',
+      sel: 'border-emerald-500 bg-emerald-50', btn: 'bg-emerald-600', ok: 'bg-emerald-100 text-emerald-700' };
+    const theme = THEMES[assetType] || GENERIC_THEME;
+
+
     const text = {
       sw: {
         subtitle: 'Tovuti ya Kuripoti Miundombinu ya Umma',
@@ -130,6 +165,8 @@
         doneMsg: 'Ripoti yako imetumwa kwa kaunti na itapelekwa kwa taasisi husika. Lebo: ',
         fireDone: 'Ikiwa moto bado unawaka, piga 999 au 112 sasa hivi.',
         thanks: 'Asante kwa kuripoti.',
+        civic: '🇰🇪 Kuwa raia mwema. Kuripoti tatizo ni kuijenga Kenya bora kwa wote.',
+        civicDone: '🇰🇪 Asante kwa kuwa raia mwajibikaji. Unasaidia kujenga Kenya bora.',
         safety: 'Moto au hatari kwa maisha? Piga 999 au 112 kwanza.',
         switchTo: 'English'
       },
@@ -145,6 +182,8 @@
         doneMsg: 'Your report has been sent to the county and will be forwarded to the responsible agency. Tag: ',
         fireDone: 'If the fire is still burning, call 999 or 112 right now.',
         thanks: 'Thank you for reporting.',
+        civic: '🇰🇪 Be a good citizen. Reporting a problem helps build a better Kenya for everyone.',
+        civicDone: '🇰🇪 Thank you for being a responsible citizen. You are helping build a better Kenya.',
         safety: 'Fire or danger to life? Call 999 or 112 first.',
         switchTo: 'Kiswahili'
       }
@@ -159,7 +198,7 @@
       if (problem.fire) {
         return BASE_CLASS + (selected ? 'border-red-500 bg-red-50' : 'border-red-200');
       }
-      return BASE_CLASS + (selected ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200');
+      return BASE_CLASS + (selected ? theme.sel : 'border-gray-200');
     }
 
     function renderIssues() {
@@ -188,16 +227,26 @@
       });
     }
 
+    function applyTheme() {
+      document.getElementById('page').className = 'font-sans min-h-screen flex items-center justify-center p-4 ' + theme.page;
+      document.getElementById('hero').className = 'bg-gradient-to-br p-6 ' + theme.hero;
+      document.getElementById('civic').className = 'text-sm font-medium rounded-xl px-4 py-3 ' + theme.ok;
+      document.getElementById('submit-btn').className = 'w-full text-white font-semibold rounded-xl py-3 shadow disabled:opacity-60 ' + theme.btn;
+    }
+
     function render() {
       const t = text[lang];
       document.documentElement.lang = lang;
       document.getElementById('subtitle').textContent = t.subtitle;
       document.getElementById('tag-label').textContent = t.tag;
       document.getElementById('asset-id').textContent = assetId;
+      document.getElementById('asset-emoji').textContent = theme.emoji;
+      document.getElementById('type-name').textContent = theme.name[lang];
       document.getElementById('select-label').textContent = t.select;
       document.getElementById('submit-btn').textContent = t.submit;
       document.getElementById('lang-btn').textContent = t.switchTo;
       document.getElementById('safety-note').textContent = t.safety;
+      document.getElementById('civic').textContent = t.civic;
       renderIssues();
     }
 
@@ -208,15 +257,15 @@
     });
 
     function showDone(t, wasFire) {
-      const card = document.getElementById('app-card');
+      const card = document.getElementById('content');
       card.replaceChildren();
 
       const wrap = document.createElement('div');
       wrap.className = 'text-center py-10 space-y-3';
 
       const icon = document.createElement('div');
-      icon.className = 'text-5xl';
-      icon.textContent = '✅';
+      icon.className = 'text-4xl w-20 h-20 rounded-full mx-auto flex items-center justify-center ' + theme.ok;
+      icon.textContent = '✓';
 
       const heading = document.createElement('h2');
       heading.className = 'text-xl font-bold text-gray-800';
@@ -230,9 +279,14 @@
       msg.appendChild(tag);
       msg.appendChild(document.createTextNode('. ' + t.thanks));
 
+      const civic = document.createElement('p');
+      civic.className = 'text-sm font-medium rounded-xl px-4 py-3 ' + theme.ok;
+      civic.textContent = t.civicDone;
+
       wrap.appendChild(icon);
       wrap.appendChild(heading);
       wrap.appendChild(msg);
+      wrap.appendChild(civic);
 
       if (wasFire) {
         const fire = document.createElement('p');
@@ -279,6 +333,7 @@
       }
     });
 
+    applyTheme();
     render();
   </script>
 </body>
