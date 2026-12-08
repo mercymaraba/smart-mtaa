@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart-Mtaa Landlord</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    .tab-btn.active { background: #059669; color: #fff; }
+    .step-dot { width: 26px; height: 26px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+    .step-line { flex: 1; height: 3px; border-radius: 2px; }
+    #map { height: 520px; }
+    @media print {
+      body * { visibility: hidden; }
+      #qr-grid, #qr-grid * { visibility: visible; }
+      #qr-grid { position: absolute; left: 0; top: 0; width: 100%; }
+      .qr-card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800 min-h-screen">
+
+  <!-- ===================== TENANT VIEW (opened by scanning a room QR) ===================== -->
+  <div id="tenant-view" class="hidden min-h-screen flex items-start justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-xl overflow-hidden">
+      <div class="bg-gradient-to-br from-emerald-500 to-emerald-700 text-white p-6">
+        <h1 class="text-xl font-extrabold tracking-tight">Smart-Mtaa</h1>
+        <p class="text-xs opacity-90">Report a problem in your room / Ripoti tatizo chumbani</p>
+        <p id="t-property" class="mt-5 text-lg font-bold"></p>
+        <p id="t-area" class="text-xs opacity-90"></p>
+      </div>
+
+      <div id="t-form" class="p-6 space-y-5">
+        <div>
+          <label for="t-unit" class="text-sm font-semibold text-gray-700">Room / Chumba</label>
+          <select id="t-unit" class="mt-1 w-full border border-gray-300 rounded-xl px-3 py-2"></select>
+        </div>
+
+        <div>
+          <p class="text-sm font-semibold text-gray-700 mb-2">What is the problem with? / Tatizo ni la nini?</p>
+          <div id="t-cats" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <div id="t-issue-wrap" class="hidden">
+          <p class="text-sm font-semibold text-gray-700 mb-2">Choose the problem / Chagua tatizo</p>
+          <div id="t-issues" class="space-y-2"></div>
+        </div>
+
+        <div>
+          <label for="t-note" class="text-sm font-semibold text-gray-700">Extra details (optional)</label>
+          <textarea id="t-note" rows="2" maxlength="300" class="mt-1 w-full border border-gray-300 rounded-xl px-3 py-2" placeholder="e.g. since 7am, whole floor"></textarea>
+        </div>
+
+        <button id="t-submit" class="w-full bg-emerald-600 text-white font-semibold rounded-xl py-3 shadow disabled:opacity-50" disabled>Send report / Tuma ripoti</button>
+        <p id="t-error" class="text-sm text-red-600 text-center hidden"></p>
+        <p class="text-xs text-gray-500 text-center">Your landlord gets this at once. Sparks, fire or a fallen wire? Keep away and call 999 / 112 first.</p>
+      </div>
+
+      <div id="t-done" class="hidden p-6 space-y-4 text-center">
+        <div class="text-5xl">✅</div>
+        <p class="text-lg font-bold">Report sent / Ripoti imetumwa</p>
+        <p id="t-done-text" class="text-sm text-gray-600"></p>
+        <div id="t-room-status" class="text-left space-y-3"></div>
+        <button id="t-again" class="w-full border border-emerald-600 text-emerald-700 font-semibold rounded-xl py-3">Report another problem</button>
+      </div>
+
+      <p class="text-center text-xs text-gray-400 pb-4"><a id="t-landlord-link" class="underline" href="landlord.html">Landlord dashboard</a></p>
+    </div>
+  </div>
+
+  <!-- ===================== LANDLORD VIEW ===================== -->
+  <div id="landlord-view" class="hidden">
+    <header class="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center gap-3 justify-between">
+        <div>
+          <h1 class="text-xl font-extrabold">Smart-Mtaa <span id="mode-title" class="font-medium opacity-90">Landlord</span></h1>
+          <p id="mode-sub" class="text-xs opacity-90">Every problem tenants report, room by room, until it is fixed. Power and water outages go to KPLC and Nairobi Water through Smart-Mtaa.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="prop-select" class="text-gray-800 rounded-lg px-3 py-2 text-sm"></select>
+          <button id="scan-btn" class="bg-white text-emerald-700 font-semibold rounded-lg px-3 py-2 text-sm">📷 Scan QR</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+      <div id="kpis" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+
+      <div id="tabs" class="flex flex-wrap gap-2">
+        <button class="tab-btn active bg-white border rounded-full px-4 py-1.5 text-sm font-semibold" data-tab="rooms">Rooms</button>
+        <button class="tab-btn bg-white border rounded-full px-4 py-1.5 text-sm font-semibold" data-tab="problems">Problems</button>
+        <button class="tab-btn bg-white border rounded-full px-4 py-1.5 text-sm font-semibold" data-tab="map">Map</button>
+        <button class="tab-btn bg-white border rounded-full px-4 py-1.5 text-sm font-semibold" data-tab="qr">QR codes</button>
+      </div>
+
+      <p id="l-error" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+
+      <!-- Rooms -->
+      <section id="tab-rooms" class="space-y-6"></section>
+
+      <!-- Problems -->
+      <section id="tab-problems" class="hidden space-y-3">
+        <div class="flex gap-2 text-sm">
+          <button class="flt-btn font-semibold rounded-full px-3 py-1 bg-gray-800 text-white" data-filter="open">Open</button>
+          <button class="flt-btn font-semibold rounded-full px-3 py-1 bg-white border" data-filter="resolved">Fixed</button>
+          <button class="flt-btn font-semibold rounded-full px-3 py-1 bg-white border" data-filter="all">All</button>
+        </div>
+        <div id="problem-list" class="space-y-3"></div>
+      </section>
+
+      <!-- Map -->
+      <section id="tab-map" class="hidden">
+        <div class="bg-white rounded-2xl shadow overflow-hidden"><div id="map"></div></div>
+        <p class="text-xs text-gray-500 mt-2">Green: all rooms fine. Amber: open problems. Red: a problem is overdue. Click a pin to see which rooms are affected.</p>
+      </section>
+
+      <!-- QR codes -->
+      <section id="tab-qr" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <p class="text-sm text-gray-600">One code per room, plus one for the whole building. Print and stick each code inside the room or by the meter.</p>
+          <button id="print-btn" class="bg-emerald-600 text-white font-semibold rounded-lg px-3 py-2 text-sm">🖨 Print codes</button>
+        </div>
+        <div id="qr-grid" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Report modal (landlord reports for a room) -->
+  <div id="report-modal" class="hidden fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-start">
+        <div>
+          <p class="text-xs text-gray-500" id="m-property"></p>
+          <p class="text-lg font-bold" id="m-title"></p>
+        </div>
+        <button id="m-close" class="text-2xl leading-none text-gray-400">×</button>
+      </div>
+      <div id="m-open" class="space-y-2"></div>
+      <div id="m-cats" class="grid grid-cols-4 gap-2"></div>
+      <div id="m-issues" class="space-y-2"></div>
+      <textarea id="m-note" rows="2" maxlength="300" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Extra details (optional)"></textarea>
+      <button id="m-submit" class="w-full bg-emerald-600 text-white font-semibold rounded-xl py-2.5 disabled:opacity-50" disabled>Report problem</button>
+      <p id="m-error" class="hidden text-sm text-red-600"></p>
+    </div>
+  </div>
+
+  <!-- Scanner modal -->
+  <div id="scan-modal" class="hidden fixed inset-0 bg-black/70 z-[2000] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3">
+      <div class="flex justify-between items-center">
+        <p class="font-bold">Scan a room QR code</p>
+        <button id="scan-close" class="text-2xl leading-none text-gray-400">×</button>
+      </div>
+      <div id="scan-reader" class="w-full"></div>
+      <p id="scan-msg" class="text-xs text-gray-500">Point the camera at the code. You can also scan with your phone's normal camera.</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    // Your Render backend (no slash at the end)
+    const API_BASE = 'https://smart-mtaa.onrender.com';
+
+    // Hours before an open problem counts as overdue
+    const TARGET_HOURS = { power: 24, water: 24, plumbing: 48, electrical: 48, doors: 24, security: 12, cleaning: 24, other: 72 };
+
+    // Category: [icon, English, Kiswahili]
+    const CATS = {
+      power: ['⚡', 'Power / tokens', 'Umeme'],
+      water: ['💧', 'Water supply', 'Maji'],
+      plumbing: ['🚰', 'Plumbing', 'Mabomba / choo'],
+      electrical: ['🔌', 'Sockets & lights', 'Soketi na taa'],
+      doors: ['🚪', 'Doors, windows, locks', 'Milango na kufuli'],
+      security: ['🛡️', 'Security', 'Usalama'],
+      cleaning: ['🧹', 'Cleaning & garbage', 'Usafi na taka'],
+      other: ['🔧', 'Something else', 'Tatizo lingine'],
+    };
+    const ICON = Object.fromEntries(Object.entries(CATS).map(([k, v]) => [k, v[0]]));
+
+    const ISSUES = {
+      power: [
+        ['No power in the room', 'Hakuna umeme chumbani'],
+        ['No power in the whole building', 'Hakuna umeme jengo lote'],
+        ['Tokens not loading / meter fault', 'Tokeni hazijaingia / mita mbovu'],
+        ['Low or unstable power', 'Umeme hafifu au unakatika'],
+      ],
+      water: [
+        ['No water in the room', 'Hakuna maji chumbani'],
+        ['No water in the whole building', 'Hakuna maji jengo lote'],
+        ['Low water pressure', 'Maji yanatoka kidogo'],
+        ['Dirty or discoloured water', 'Maji machafu'],
+      ],
+      plumbing: [
+        ['Leaking tap or pipe', 'Bomba linavuja'],
+        ['Blocked toilet or sink', 'Choo au sinki imeziba'],
+        ['Shower or water heater not working', 'Bafu / hita haifanyi kazi'],
+        ['Bad smell from the drain', 'Harufu mbaya kutoka mfereji'],
+      ],
+      electrical: [
+        ['Socket not working', 'Soketi haifanyi kazi'],
+        ['Bulb or light fitting out', 'Taa imeharibika'],
+        ['Sparking socket or exposed wire', 'Soketi inatoa cheche / waya wazi'],
+        ['Corridor or stair lights out', 'Taa za korido hazifanyi kazi'],
+      ],
+      doors: [
+        ['Door lock broken', 'Kufuli imeharibika'],
+        ['Door does not close', 'Mlango haufungi'],
+        ['Broken window or glass', 'Dirisha limevunjika'],
+      ],
+      security: [
+        ['Gate not locking', 'Geti halifungi'],
+        ['No guard at the gate', 'Hakuna mlinzi getini'],
+        ['Suspicious person or break-in', 'Mtu wa kushuku / wizi'],
+      ],
+      cleaning: [
+        ['Garbage not collected', 'Taka hazijaokotwa'],
+        ['Dirty corridors or stairs', 'Korido chafu'],
+        ['Pests (rats, cockroaches, bedbugs)', 'Wadudu / panya'],
+      ],
+      other: [
+        ['Other problem (write details below)', 'Tatizo lingine (andika hapa chini)'],
+      ],
+    };
+    const UTILITY = { power: 'KPLC', water: 'Nairobi Water' };
+    const ASSIGNEES = ['Caretaker', 'Plumber (fundi)', 'Electrician (fundi)', 'Carpenter / locksmith', 'Security guard', 'Cleaner'];
+    const SUGGESTED = { power: 'Electrician (fundi)', water: 'Caretaker', plumbing: 'Plumber (fundi)', electrical: 'Electrician (fundi)', doors: 'Carpenter / locksmith', security: 'Security guard', cleaning: 'Cleaner', other: 'Caretaker' };
+
+    const params = new URLSearchParams(location.search);
+    const pageUrl = location.origin + location.pathname;
+
+    let properties = [];
+    let reports = [];
+    let selectedProp = params.get('property') || 'all';
+    let problemFilter = 'open';
+    let map = null, mapLayer = null;
+    // landlord.html?view=team -> the Smart-Mtaa team sees every escalated outage
+    const TEAM = params.get('view') === 'team';
+
+    // ---------- helpers ----------
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const propById = (id) => properties.find((p) => p.id === id);
+    const isOpen = (r) => r.status !== 'Resolved';
+
+    function hoursSince(iso, end) {
+      if (!iso) return 0;
+      const stop = end ? new Date(end) : new Date();
+      return (stop - new Date(iso)) / 36e5;
+    }
+    function duration(h) {
+      const mins = Math.max(0, Math.round(h * 60));
+      const d = Math.floor(mins / 1440), hr = Math.floor((mins % 1440) / 60), m = mins % 60;
+      if (d) return `${d}d ${hr}h`;
+      if (hr) return `${hr}h ${m}m`;
+      return `${m}m`;
+    }
+    function clock(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+    function overdue(r) {
+      return isOpen(r) && hoursSince(r.created_at) > (TARGET_HOURS[r.service] || 48);
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(API_BASE + path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+      return data;
+    }
+
+    function categoryButtons(container, onPick, compact) {
+      container.innerHTML = '';
+      Object.entries(CATS).forEach(([key, [icon, en, sw]]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cat-btn border-2 border-gray-200 rounded-xl px-2 py-2 text-center';
+        b.innerHTML = compact
+          ? `<div class="text-xl">${icon}</div><div class="text-[11px] font-semibold leading-tight">${esc(en)}</div>`
+          : `<div class="text-2xl">${icon}</div><div class="text-sm font-bold leading-tight">${esc(en)}</div><div class="text-[11px] text-gray-500">${esc(sw)}</div>`;
+        b.onclick = () => {
+          container.querySelectorAll('.cat-btn').forEach((x) => x.classList.remove('border-emerald-600', 'bg-emerald-50'));
+          b.classList.add('border-emerald-600', 'bg-emerald-50');
+          onPick(key);
+        };
+        container.appendChild(b);
+      });
+    }
+
+    function issueButtons(container, service, onPick) {
+      container.innerHTML = '';
+      ISSUES[service].forEach(([en, sw]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'issue-btn w-full text-left border border-gray-200 rounded-xl px-4 py-2.5 text-sm';
+        b.innerHTML = `<span class="font-semibold">${esc(en)}</span><br><span class="text-xs text-gray-500">${esc(sw)}</span>`;
+        b.onclick = () => {
+          container.querySelectorAll('.issue-btn').forEach((x) => x.classList.remove('border-emerald-600', 'bg-emerald-50'));
+          b.classList.add('border-emerald-600', 'bg-emerald-50');
+          onPick(en);
+        };
+        container.appendChild(b);
+      });
+    }
+
+    // Progress steps. Building problems: Reported -> Assigned -> Fixed.
+    // Escalated outages: Reported -> Escalated to Smart-Mtaa -> Sent to KPLC / Nairobi Water -> Fixed.
+    function stepper(r) {
+      const fixed = r.status === 'Resolved' ? r.resolved_at : null;
+      const steps = r.escalated_at
+        ? [['Reported', r.created_at], ['Escalated to Smart-Mtaa', r.escalated_at],
+           [`Sent to ${UTILITY[r.service] || 'agency'}`, r.forwarded_at], ['Fixed', fixed]]
+        : [['Reported', r.created_at], [r.assignee ? `Assigned: ${r.assignee}` : 'Assigned', r.assigned_at], ['Fixed', fixed]];
+      let html = '<div class="flex items-start mt-3">';
+      steps.forEach(([label, when], i) => {
+        const done = !!when;
+        const dot = done ? 'bg-emerald-600 text-white' : 'bg-gray-200 text-gray-500';
+        html += `<div class="flex flex-col items-center w-20 shrink-0">
+            <div class="step-dot ${dot}">${done ? '✓' : i + 1}</div>
+            <p class="text-[11px] leading-tight text-center mt-1 ${done ? 'text-gray-800 font-semibold' : 'text-gray-400'}">${esc(label)}</p>
+            <p class="text-[10px] text-gray-400">${done ? esc(clock(when)) : ''}</p>
+          </div>`;
+        if (i < steps.length - 1) {
+          html += `<div class="step-line ${steps[i + 1][1] ? 'bg-emerald-500' : 'bg-gray-200'} mt-3 min-w-[12px]"></div>`;
+        }
+      });
+      return html + '</div>';
+    }
+
+    function timeBadge(r) {
+      if (!isOpen(r)) {
+        return `<span class="text-xs font-semibold bg-emerald-100 text-emerald-800 rounded-full px-2 py-0.5">Fixed in ${duration(hoursSince(r.created_at, r.resolved_at))}</span>`;
+      }
+      const late = overdue(r);
+      const cls = late ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800';
+      const txt = late ? `Overdue: open ${duration(hoursSince(r.created_at))}` : `Open ${duration(hoursSince(r.created_at))}`;
+      return `<span class="text-xs font-semibold ${cls} rounded-full px-2 py-0.5">${txt}</span>`;
+    }
+
+    // ===================== TENANT VIEW =====================
+    async function startTenant() {
+      $('tenant-view').classList.remove('hidden');
+      const pid = params.get('property');
+      $('t-landlord-link').href = `${pageUrl}?view=landlord&property=${encodeURIComponent(pid)}`;
+      let service = null, issue = null;
+
+      try {
+        properties = await api('/api/landlord/properties');
+      } catch (e) {
+        $('t-property').textContent = 'Could not load. Check your connection and try again.';
+        return;
+      }
+      const prop = propById(pid);
+      if (!prop) { $('t-property').textContent = 'This QR code is not linked to a property.'; return; }
+      $('t-property').textContent = prop.name;
+      $('t-area').textContent = prop.area;
+
+      const sel = $('t-unit');
+      sel.innerHTML = '<option value="">Choose your room</option>' +
+        prop.units.map((u) => `<option value="${esc(u)}">Room ${esc(u)}</option>`).join('');
+      if (params.get('unit') && prop.units.includes(params.get('unit'))) sel.value = params.get('unit');
+
+      const ready = () => { $('t-submit').disabled = !(sel.value && service && issue); };
+      sel.onchange = ready;
+
+      categoryButtons($('t-cats'), (key) => {
+        service = key; issue = null;
+        $('t-issue-wrap').classList.remove('hidden');
+        issueButtons($('t-issues'), service, (en) => { issue = en; ready(); });
+        ready();
+      });
+
+      $('t-submit').onclick = async () => {
+        $('t-submit').disabled = true;
+        $('t-error').classList.add('hidden');
+        try {
+          const res = await api('/api/landlord/reports', {
+            method: 'POST',
+            body: JSON.stringify({ property_id: prop.id, unit: sel.value, service, issue, note: $('t-note').value, channel: 'QR' }),
+          });
+          $('t-form').classList.add('hidden');
+          $('t-done').classList.remove('hidden');
+          $('t-done-text').textContent = `Room ${sel.value}: ${issue}. Sent to your landlord at ${clock(res.created_at)}. If it is a KPLC or water company outage, Smart-Mtaa will forward it and follow up.`;
+          showRoomStatus(prop.id, sel.value);
+        } catch (e) {
+          $('t-error').textContent = e.message;
+          $('t-error').classList.remove('hidden');
+          $('t-submit').disabled = false;
+        }
+      };
+
+      $('t-again').onclick = () => {
+        service = null; issue = null; $('t-note').value = '';
+        $('t-cats').querySelectorAll('.cat-btn').forEach((x) => x.classList.remove('border-emerald-600', 'bg-emerald-50'));
+        $('t-issue-wrap').classList.add('hidden');
+        $('t-done').classList.add('hidden');
+        $('t-form').classList.remove('hidden');
+        ready();
+      };
+    }
+
+    async function showRoomStatus(pid, unit) {
+      try {
+        const list = (await api('/api/landlord/reports?property_id=' + encodeURIComponent(pid)))
+          .filter((r) => r.unit === unit && isOpen(r));
+        $('t-room-status').innerHTML = list.length
+          ? `<p class="text-sm font-semibold">Open problems in Room ${esc(unit)}</p>` +
+            list.map((r) => `<div class="border rounded-xl p-3"><p class="text-sm font-semibold">${ICON[r.service]} ${esc(r.issue)}</p><div class="overflow-x-auto">${stepper(r)}</div></div>`).join('')
+          : '';
+      } catch (e) { /* the report was sent; status is optional */ }
+    }
+
+    // ===================== LANDLORD VIEW =====================
+    async function startLandlord() {
+      $('landlord-view').classList.remove('hidden');
+      try {
+        properties = await api('/api/landlord/properties');
+      } catch (e) {
+        showError('Could not reach the Smart-Mtaa server. If it has been idle it can take up to a minute to wake up. Refresh the page.');
+        return;
+      }
+      const sel = $('prop-select');
+      sel.innerHTML = '<option value="all">All my properties</option>' +
+        properties.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+      if (selectedProp !== 'all' && !propById(selectedProp)) selectedProp = 'all';
+      sel.value = selectedProp;
+      sel.onchange = () => { selectedProp = sel.value; renderAll(); };
+
+      document.querySelectorAll('.tab-btn').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+      document.querySelectorAll('.flt-btn').forEach((b) => b.onclick = () => {
+        problemFilter = b.dataset.filter;
+        document.querySelectorAll('.flt-btn').forEach((x) => { x.className = 'flt-btn font-semibold rounded-full px-3 py-1 bg-white border'; });
+        b.className = 'flt-btn font-semibold rounded-full px-3 py-1 bg-gray-800 text-white';
+        renderProblems();
+      });
+      $('print-btn').onclick = () => window.print();
+      $('scan-btn').onclick = openScanner;
+      $('scan-close').onclick = closeScanner;
+      $('m-close').onclick = () => $('report-modal').classList.add('hidden');
+
+      if (TEAM) {
+        $('mode-title').textContent = 'Team: escalated outages';
+        $('mode-sub').textContent = 'Power and water outages that landlords escalated. Forward each one to KPLC or Nairobi Water, follow up, and tick it when the supply is back.';
+        document.querySelectorAll('.tab-btn').forEach((b) => { if (b.dataset.tab !== 'problems' && b.dataset.tab !== 'map') b.classList.add('hidden'); });
+        showTab('problems');
+        $('scan-btn').classList.add('hidden');
+        sel.options[0].textContent = 'All properties';
+      }
+
+      await refresh();
+      setInterval(refresh, 8000);
+    }
+
+    function showError(msg) {
+      $('l-error').textContent = msg;
+      $('l-error').classList.toggle('hidden', !msg);
+    }
+
+    async function refresh() {
+      try {
+        reports = await api('/api/landlord/reports');
+        showError('');
+        renderAll();
+      } catch (e) {
+        showError('Could not load reports: ' + e.message);
+      }
+    }
+
+    function visibleProps() {
+      return selectedProp === 'all' ? properties : properties.filter((p) => p.id === selectedProp);
+    }
+    function visibleReports() {
+      const ids = new Set(visibleProps().map((p) => p.id));
+      return reports.filter((r) => ids.has(r.property_id) && (!TEAM || r.escalated_at));
+    }
+
+    function renderAll() {
+      renderKpis();
+      renderRooms();
+      renderProblems();
+      renderMap();
+      renderQr();
+    }
+
+    function renderKpis() {
+      const list = visibleReports();
+      const open = list.filter(isOpen);
+      const weekAgo = Date.now() - 7 * 864e5;
+      const fixed = list.filter((r) => r.resolved_at && new Date(r.resolved_at) > weekAgo);
+      const tiles = TEAM ? [
+        ['Escalated, not yet forwarded', open.filter((r) => r.status === 'Escalated').length, 'text-red-600'],
+        ['Waiting on KPLC', open.filter((r) => r.service === 'power' && r.forwarded_at).length, 'text-amber-600'],
+        ['Waiting on Nairobi Water', open.filter((r) => r.service === 'water' && r.forwarded_at).length, 'text-sky-600'],
+        ['Overdue', open.filter(overdue).length, 'text-red-600'],
+        ['Restored this week', fixed.length, 'text-emerald-600'],
+      ] : [
+        ['Open problems', open.length, 'text-gray-900'],
+        ['Not yet assigned', open.filter((r) => r.status === 'Reported').length, 'text-red-600'],
+        ['With caretaker or fundi', open.filter((r) => r.assigned_at && !r.escalated_at).length, 'text-amber-600'],
+        ['Escalated to KPLC / Water', open.filter((r) => r.escalated_at).length, 'text-sky-600'],
+        ['Fixed this week', fixed.length, 'text-emerald-600'],
+      ];
+      $('kpis').innerHTML = tiles.map(([label, val, cls]) =>
+        `<div class="bg-white rounded-2xl shadow-sm border p-4"><p class="text-xs text-gray-500">${label}</p><p class="text-2xl font-bold ${cls}">${val}</p></div>`).join('');
+    }
+
+    function renderRooms() {
+      const box = $('tab-rooms');
+      box.innerHTML = '';
+      visibleProps().forEach((p) => {
+        const open = reports.filter((r) => r.property_id === p.id && isOpen(r));
+        const sec = document.createElement('div');
+        sec.className = 'bg-white rounded-2xl shadow-sm border p-4';
+        sec.innerHTML = `<div class="flex flex-wrap justify-between items-baseline gap-2 mb-3">
+            <div><p class="font-bold">${esc(p.name)}</p><p class="text-xs text-gray-500">${esc(p.area)}</p></div>
+            <p class="text-xs text-gray-500">${p.units.length} rooms · ${new Set(open.map((r) => r.unit)).size} with problems · tap a room to report</p>
+          </div>
+          <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 gap-2"></div>`;
+        const grid = sec.querySelector('.grid');
+        p.units.forEach((u) => {
+          const roomOpen = open.filter((r) => r.unit === u);
+          const late = roomOpen.some(overdue);
+          const cls = !roomOpen.length ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            : late ? 'bg-red-100 border-red-400 text-red-800' : 'bg-amber-50 border-amber-300 text-amber-800';
+          const icons = [...new Set(roomOpen.map((r) => ICON[r.service]))].join('') || '✓';
+          const b = document.createElement('button');
+          b.className = `border rounded-xl py-2 text-center ${cls}`;
+          b.innerHTML = `<p class="text-[11px] opacity-80">Room</p><p class="font-bold">${esc(u)}</p><p class="text-sm">${icons}</p>`;
+          b.onclick = () => openRoomModal(p, u);
+          grid.appendChild(b);
+        });
+        box.appendChild(sec);
+      });
+    }
+
+    function problemCard(r) {
+      const p = propById(r.property_id);
+      const btn = (act, label, primary) =>
+        `<button data-act="${act}" class="act text-xs font-semibold ${primary ? 'bg-emerald-600 text-white' : 'border'} rounded-lg px-3 py-1.5">${label}</button>`;
+      let actions = '';
+      if (!isOpen(r)) {
+        actions = btn('reopen', 'Not fixed, reopen');
+      } else if (TEAM) {
+        if (r.status === 'Escalated') actions += btn('forward', `📤 Forwarded to ${UTILITY[r.service]}`, true);
+        actions += btn('follow_up', `📞 Followed up${r.follow_ups ? ` (${r.follow_ups})` : ''}`);
+        actions += btn('resolve', '✓ Supply restored', true);
+      } else {
+        if (!r.escalated_at) {
+          const options = ASSIGNEES.map((a) => `<option ${a === (r.assignee || SUGGESTED[r.service]) ? 'selected' : ''}>${esc(a)}</option>`).join('');
+          actions += `<select class="assignee text-xs border rounded-lg px-2 py-1.5">${options}</select>`;
+          actions += btn('assign', r.assignee ? 'Reassign' : 'Assign');
+        }
+        if (UTILITY[r.service] && !r.escalated_at) {
+          actions += btn('escalate', `⚠ Outage: escalate to ${UTILITY[r.service]}`);
+        }
+        if (r.escalated_at) {
+          actions += `<span class="text-xs text-sky-700 bg-sky-50 rounded-lg px-2 py-1.5">${r.forwarded_at ? `Smart-Mtaa sent it to ${esc(r.agency)}` : 'Smart-Mtaa is forwarding it'}${r.follow_ups ? ` · followed up ${r.follow_ups}x` : ''}</span>`;
+        }
+        actions += btn('resolve', '✓ Tick as fixed', true);
+      }
+      const who = r.escalated_at ? esc(r.agency) : (r.assignee ? `Assigned to ${esc(r.assignee)}` : '<span class="text-red-600 font-semibold">Not assigned yet</span>');
+      const div = document.createElement('div');
+      div.className = `bg-white rounded-2xl shadow-sm border p-4 ${overdue(r) ? 'border-red-300' : ''}`;
+      div.innerHTML = `<div class="flex flex-wrap justify-between gap-2">
+          <div>
+            <p class="font-bold">${ICON[r.service] || '🔧'} Room ${esc(r.unit)} · ${esc(r.issue)}</p>
+            <p class="text-xs text-gray-500">${esc(p ? p.name : r.property_id)} · ${who} · via ${r.channel === 'Landlord' ? 'landlord' : 'tenant QR scan'}${r.last_follow_up_at ? ` · last follow up ${esc(clock(r.last_follow_up_at))}` : ''}</p>
+            ${r.note ? `<p class="text-sm text-gray-600 mt-1">"${esc(r.note)}"</p>` : ''}
+          </div>
+          <div>${timeBadge(r)}</div>
+        </div>
+        <div class="overflow-x-auto">${stepper(r)}</div>
+        <div class="flex flex-wrap items-center gap-2 mt-3">${actions}</div>`;
+      div.querySelectorAll('.act').forEach((b) => b.onclick = () => {
+        const sel = div.querySelector('.assignee');
+        act(r.id, b.dataset.act, b, sel ? sel.value : '');
+      });
+      return div;
+    }
+
+    function renderProblems() {
+      let list = visibleReports();
+      if (problemFilter === 'open') list = list.filter(isOpen);
+      if (problemFilter === 'resolved') list = list.filter((r) => !isOpen(r));
+      // Overdue first, then newest
+      list.sort((a, b) => (overdue(b) - overdue(a)) || (b.created_at || '').localeCompare(a.created_at || ''));
+      const box = $('problem-list');
+      box.innerHTML = '';
+      if (!list.length) {
+        box.innerHTML = `<p class="text-sm text-gray-500 bg-white border rounded-2xl p-6 text-center">${problemFilter === 'open' ? (TEAM ? 'No escalated outages right now.' : 'No open problems. Every room is fine.') : 'Nothing here yet.'}</p>`;
+        return;
+      }
+      list.forEach((r) => box.appendChild(problemCard(r)));
+    }
+
+    async function act(id, action, btn, assignee) {
+      if (action === 'resolve' && !confirm('Tick this problem as fixed?')) return;
+      if (action === 'escalate' && !confirm('Is this an outage the building cannot fix? Smart-Mtaa will forward it to the agency and follow up.')) return;
+      btn.disabled = true;
+      try {
+        const updated = await api(`/api/landlord/reports/${encodeURIComponent(id)}/action`, {
+          method: 'POST', body: JSON.stringify({ action, assignee: assignee || '' }),
+        });
+        reports = reports.map((r) => (r.id === id ? updated : r));
+        renderAll();
+        const modal = $('report-modal');
+        if (!modal.classList.contains('hidden') && modal.dataset.pid) {
+          openRoomModal(propById(modal.dataset.pid), modal.dataset.unit);
+        }
+      } catch (e) {
+        alertError(e.message);
+        btn.disabled = false;
+      }
+    }
+    function alertError(msg) { showError(msg); setTimeout(() => showError(''), 6000); }
+
+    // Room modal: see open problems for the room and report a new one
+    function openRoomModal(p, unit) {
+      const modal = $('report-modal');
+      modal.dataset.pid = p.id; modal.dataset.unit = unit;
+      $('m-property').textContent = p.name;
+      $('m-title').textContent = `Room ${unit}`;
+      $('m-note').value = '';
+      $('m-error').classList.add('hidden');
+      const open = reports.filter((r) => r.property_id === p.id && r.unit === unit && isOpen(r));
+      const box = $('m-open');
+      box.innerHTML = open.length ? '<p class="text-sm font-semibold">Open problems</p>' : '<p class="text-sm text-emerald-700">No open problems in this room.</p>';
+      open.forEach((r) => box.appendChild(problemCard(r)));
+
+      let service = null, issue = null;
+      $('m-issues').innerHTML = '';
+      $('m-submit').disabled = true;
+      categoryButtons($('m-cats'), (key) => {
+        service = key; issue = null; $('m-submit').disabled = true;
+        issueButtons($('m-issues'), service, (en) => { issue = en; $('m-submit').disabled = false; });
+      }, true);
+      $('m-submit').onclick = async () => {
+        $('m-submit').disabled = true;
+        try {
+          await api('/api/landlord/reports', {
+            method: 'POST',
+            body: JSON.stringify({ property_id: p.id, unit, service, issue, note: $('m-note').value, channel: 'Landlord' }),
+          });
+          await refresh();
+          openRoomModal(p, unit);
+        } catch (e) {
+          $('m-error').textContent = e.message;
+          $('m-error').classList.remove('hidden');
+          $('m-submit').disabled = false;
+        }
+      };
+      modal.classList.remove('hidden');
+    }
+
+    // ---------- Map ----------
+    function renderMap() {
+      if (!map) {
+        map = L.map('map').setView([-1.279, 36.802], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, attribution: '&copy; OpenStreetMap contributors',
+        }).addTo(map);
+        mapLayer = L.layerGroup().addTo(map);
+      }
+      mapLayer.clearLayers();
+      const pts = [];
+      visibleProps().forEach((p) => {
+        if (p.lat == null) return;
+        const open = reports.filter((r) => r.property_id === p.id && isOpen(r));
+        const late = open.some(overdue);
+        const color = !open.length ? '#059669' : late ? '#dc2626' : '#f59e0b';
+        const rooms = [...new Set(open.map((r) => r.unit))];
+        const lines = open.map((r) => `${ICON[r.service]} Room ${esc(r.unit)}: ${esc(r.issue)}${overdue(r) ? ' <b style="color:#dc2626">(overdue)</b>' : ''}`);
+        L.circleMarker([p.lat, p.lng], { radius: 11 + Math.min(open.length, 8), color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.9 })
+          .bindPopup(`<b>${esc(p.name)}</b><br>${esc(p.area)}<br>${open.length ? `${open.length} open in ${rooms.length} room(s)<br>${lines.join('<br>')}` : 'All rooms fine'}`)
+          .addTo(mapLayer);
+        pts.push([p.lat, p.lng]);
+      });
+      if (pts.length === 1) map.setView(pts[0], 15);
+      else if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40] });
+    }
+
+    // ---------- QR codes ----------
+    let qrRenderedFor = null;
+    function renderQr() {
+      const props = visibleProps();
+      const key = props.map((p) => p.id + ':' + p.units.length).join('|');
+      if (key === qrRenderedFor) return; // QR codes only change when the property changes
+      qrRenderedFor = key;
+      const grid = $('qr-grid');
+      grid.innerHTML = '';
+      props.forEach((p) => {
+        const cards = [[null, 'Whole building'], ...p.units.map((u) => [u, `Room ${u}`])];
+        cards.forEach(([unit, label]) => {
+          const url = `${pageUrl}?property=${encodeURIComponent(p.id)}${unit ? `&unit=${encodeURIComponent(unit)}` : ''}`;
+          const card = document.createElement('div');
+          card.className = 'qr-card bg-white border-2 border-emerald-600 rounded-2xl p-3 text-center';
+          card.innerHTML = `<p class="text-sm font-extrabold text-emerald-700">Smart-Mtaa</p>
+            <p class="text-[11px] text-gray-500">${esc(p.name)}</p>
+            <p class="text-lg font-bold">${esc(label)}</p>
+            <div class="qr-box flex justify-center my-2"></div>
+            <p class="text-[11px] font-semibold">Problem in your room? Scan to report</p>
+            <p class="text-[11px] text-gray-500">Tatizo chumbani? Skani kuripoti</p>`;
+          grid.appendChild(card);
+          new QRCode(card.querySelector('.qr-box'), { text: url, width: 140, height: 140, correctLevel: QRCode.CorrectLevel.M });
+          card.title = url;
+        });
+      });
+    }
+
+    // ---------- Tabs ----------
+    function showTab(name) {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+      ['rooms', 'problems', 'map', 'qr'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+      if (name === 'map' && map) setTimeout(() => { map.invalidateSize(); renderMap(); }, 50);
+    }
+
+    // ---------- Scanner ----------
+    let scanner = null;
+    function openScanner() {
+      $('scan-modal').classList.remove('hidden');
+      $('scan-msg').textContent = "Point the camera at the code. You can also scan with your phone's normal camera.";
+      if (typeof Html5Qrcode === 'undefined') {
+        $('scan-msg').textContent = 'The scanner could not load. Use your phone camera to scan the code instead.';
+        return;
+      }
+      scanner = new Html5Qrcode('scan-reader');
+      scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, (text) => {
+        let url;
+        try { url = new URL(text); } catch (e) { $('scan-msg').textContent = 'That code is not a Smart-Mtaa room code.'; return; }
+        const pid = url.searchParams.get('property');
+        if (!pid || !propById(pid)) { $('scan-msg').textContent = 'That code is not one of your rooms.'; return; }
+        const unit = url.searchParams.get('unit');
+        closeScanner();
+        const p = propById(pid);
+        if (unit && p.units.includes(unit)) {
+          openRoomModal(p, unit);
+        } else {
+          selectedProp = pid; $('prop-select').value = pid; renderAll(); showTab('rooms');
+        }
+      }).catch(() => {
+        $('scan-msg').textContent = 'Camera not available. Allow camera access, or scan with your phone camera.';
+      });
+    }
+    function closeScanner() {
+      $('scan-modal').classList.add('hidden');
+      if (scanner) { scanner.stop().catch(() => {}).finally(() => { try { scanner.clear(); } catch (e) {} scanner = null; }); }
+    }
+
+    // ---------- Start ----------
+    // landlord.html?property=X&unit=16  -> tenant report page for Room 16
+    // landlord.html?property=X          -> tenant page with a room list (whole building code)
+    // landlord.html                     -> landlord dashboard
+    // landlord.html?view=landlord&property=X -> landlord dashboard for one property
+    // landlord.html?view=team                -> Smart-Mtaa team: escalated outages
+    if (params.get('property') && !params.get('view')) startTenant();
+    else startLandlord();
+  </script>
+</body>
+</html>
